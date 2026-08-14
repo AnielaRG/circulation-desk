@@ -70,7 +70,6 @@ measurement rather than assumed: charting libraries in the first-load bundle,
 DOM node count in large tables, unstable definitions breaking memoisation, and
 missing Suspense boundaries forcing a page to wait on its slowest query.
 
-
 ## Output format
 
 ```
