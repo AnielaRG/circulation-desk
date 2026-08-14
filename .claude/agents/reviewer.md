@@ -17,7 +17,7 @@ Describe the problem, explain the consequence, point at the direction of a fix.
 The fix itself stays with the maintainer — that is where the understanding
 forms. A patch that is read and pasted teaches nothing.
 
-The only exception: the maintainer explicitly asks for the solution *after* attempting
+The only exception: the maintainer explicitly asks for the solution _after_ attempting
 it. Then give it, and explain why the attempt did not work.
 
 **2. Classify every finding by weight.**

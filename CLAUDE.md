@@ -143,7 +143,7 @@ file tree — see "Stating facts about this project" above.
 
 - Conventional Commits, imperative mood, lower case, no trailing period.
 - Commit messages and code comments in English. Conversation in Polish.
-- A commit body explains *why*, not *what* — the diff already shows what.
+- A commit body explains _why_, not _what_ — the diff already shows what.
 
 ## Who writes code
 
