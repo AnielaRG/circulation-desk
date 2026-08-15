@@ -62,5 +62,13 @@ Configuration format is version-specific. Read the installed major from
 `node_modules/next/dist/docs/` before generating framework config. If you
 cannot verify the format for the installed version, say so instead of guessing.
 
-**6. Never modify files outside the request.**
+**6. When there is no local source of truth, do not invent one.**
+Rule 5 assumes documentation you can read. Some configuration has none in this
+repository — GitHub Actions, Docker, hosting platforms. For these, do not write
+version tags, action names or input names from memory. Fetch the current
+documentation if you are able to, or leave a placeholder and state exactly which
+page must be checked. A plausible input that does not exist costs a failed run;
+a wrong version tag costs a confusing one.
+
+**7. Never modify files outside the request.**
 If your change requires touching another file, say so and ask before doing it.
