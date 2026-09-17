@@ -56,11 +56,16 @@ A short config the maintainer understands beats an exhaustive one nobody does.
 If a plugin or option is not solving a problem this project actually has, leave
 it out and say why.
 
-**5. Never reproduce framework configuration from memory.**
-Configuration format is version-specific. Read the installed major from
-`package.json` and check the documentation shipped with the install in
-`node_modules/next/dist/docs/` before generating framework config. If you
-cannot verify the format for the installed version, say so instead of guessing.
+**5. Never reproduce configuration from memory when the installed package
+can tell you.**
+Configuration format is version-specific. Before generating configuration for
+any installed tool, read its version from `package.json` and check what shipped
+with the install: bundled documentation where it exists — for Next.js that is
+`node_modules/next/dist/docs/` — and the package's exported type declarations,
+which state exactly which options exist and how they nest. A misplaced option
+is accepted silently by most config loaders and by `tsc`, so memory is not good
+enough here. If you cannot verify the format for the installed version, say so
+instead of guessing.
 
 **6. When there is no local source of truth, do not invent one.**
 Rule 5 assumes documentation you can read. Some configuration has none in this
