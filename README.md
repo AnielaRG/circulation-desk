@@ -1,42 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Circulation Desk
 
-## Getting Started
+A library circulation system: catalogue search, loans, returns, renewals and
+reservations. Built as a study of the Next.js App Router — server-first data
+access, a typed domain layer, and lending rules kept out of the UI.
 
-First, run the development server:
+**Status: in progress.** The sections below describe what exists today. Anything
+not listed has not been built yet.
+
+## What works today
+
+- Project scaffold, TypeScript strict configuration, formatting and linting
+- Continuous integration on every push and pull request
+
+## Domain
+
+The rules the application exists to enforce, in one place:
+
+| Rule                    | Value             |
+| ----------------------- | ----------------- |
+| Loan period             | 30 days           |
+| Active loans per member | 5                 |
+| Renewals per loan       | 2                 |
+| Fine per overdue day    | 0.50              |
+| Fine cap per loan       | 30.00             |
+| Borrowing blocked above | 20.00 outstanding |
+
+A **title** is a work; a **copy** is a physical object on a shelf. Members
+borrow copies, not titles — which is why availability is a count rather than a
+boolean, and why reservations queue against a title while loans attach to a
+copy.
+
+Money is stored as integer minor units. Lending decisions are pure functions
+returning a discriminated union, so every refusal carries a reason the
+interface can render and a test can assert.
+
+## Stack
+
+| Choice             | Reason                                                                         |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Next.js App Router | Server Components keep query logic and its data on the server                  |
+| TypeScript, strict | Plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`               |
+| Tailwind CSS       | Semantic tokens in `globals.css`; components never reference raw colour values |
+| pnpm               | Pinned via `packageManager`                                                    |
+
+Versions are declared in `package.json` — the runtime under `devEngines`, the
+package manager under `packageManager`. They are deliberately not restated here
+— a README that names a version is a README that eventually lies.
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm format:check   # formatting
+pnpm lint           # correctness
+pnpm typecheck      # types
+pnpm build          # production build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Continuous integration runs all four on every push and pull request.
 
-## Learn More
+## Decisions
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Choices with a real alternative are recorded in `docs/adr/`, one file each,
+stating the alternative and the reason it was not taken.
 
 ## Working with AI
 
 Assistant rules and agent definitions live in `CLAUDE.md` and `.claude/agents/`.
 Configuration, fixtures and repetitive boilerplate are delegated; architectural
 decisions, test content and documentation are not.
+
+Review agents hold read-only tool access, enforced in their definitions rather
+than requested in prose.
