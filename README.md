@@ -60,10 +60,11 @@ Then open <http://localhost:3000>.
 pnpm format:check   # formatting
 pnpm lint           # correctness
 pnpm typecheck      # types
+pnpm test:run       # unit tests
 pnpm build          # production build
 ```
 
-Continuous integration runs all four on every push and pull request.
+Continuous integration runs all of them on every push and pull request.
 
 ## Decisions
 
