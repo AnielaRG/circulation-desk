@@ -74,8 +74,9 @@ stating the alternative and the reason it was not taken.
 ## Working with AI
 
 Assistant rules and agent definitions live in `CLAUDE.md` and `.claude/agents/`.
-Configuration, fixtures and repetitive boilerplate are delegated; architectural
-decisions, test content and documentation are not.
+Code is written by an `implementer` agent and reviewed by a read-only `reviewer`
+before the maintainer reviews it last and commits. The server/client boundary is
+decided by the maintainer, not by an agent.
 
 Review agents hold read-only tool access, enforced in their definitions rather
 than requested in prose.
