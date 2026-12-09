@@ -99,13 +99,13 @@ dependency versions — are referenced, not restated here.
 
 ### T-010 Switch to the implement-and-review workflow
 
-- status: review
+- status: done
 - repo: web
 - depends on: T-005
 - owner: maintainer
 - stops for: none
 - goal: `implementer` is the only writing agent; review agents stay read-only
-- acceptance: `/agents` in Claude Code lists `implementer`, `reviewer`, `debugger`, `tutor`, `a11y-reviewer` and `perf-reviewer`; no file mentions `scaffolder`
+- acceptance: Claude Code names the six project agents when asked; `reviewer` cannot write a file because it has no write tool; no file mentions `scaffolder`
 
 ### T-011 Record every agent action in an audit log
 
@@ -139,15 +139,26 @@ dependency versions — are referenced, not restated here.
 - goal: a Claude Code hook runs format, lint, typecheck and tests after `implementer` changes files
 - acceptance: the hook format is verified against the current Claude Code documentation, not written from memory; a deliberately failing test is reported back to the agent
 
-### T-014 Bring the agent workflow to the API
+### T-014 Bring the agents to the API
 
 - status: todo
 - repo: api
-- depends on: T-011, T-012, T-013
+- depends on: T-010
 - owner: implementer
 - stops for: plan
-- goal: the API repository has the same agents, audit log, blocking rules and checks hook as the web repository
-- acceptance: rules and checks are adapted to the API's own scripts and conventions rather than copied; the API's existing `CLAUDE.md` and skills are kept
+- goal: the API repository has the same six agents and an implement-and-review section in its `CLAUDE.md`
+- acceptance: agent rules are adapted to the API's scripts and conventions (npm, oxlint, Vitest unit and e2e, SQL migrations) rather than copied; the existing `AGENTS.md` and NestJS skills are kept; stale template lines in `AGENTS.md` are removed; Claude Code names the six agents when asked
+- review focus: does any rule still assume Next.js or pnpm?
+
+### T-015 Bring the hooks to the API
+
+- status: todo
+- repo: api
+- depends on: T-011, T-012, T-013, T-014
+- owner: implementer
+- stops for: plan
+- goal: the API repository has the same audit log, blocking rules and checks hook as the web repository
+- acceptance: the checks hook runs the API's own lint and unit tests; e2e tests stay manual because they need a running database; blocked actions are adapted to the API's layout
 
 ---
 
