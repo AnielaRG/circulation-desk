@@ -79,4 +79,5 @@ before the maintainer reviews it last and commits. The server/client boundary is
 decided by the maintainer, not by an agent.
 
 Review agents hold read-only tool access, enforced in their definitions rather
-than requested in prose.
+than requested in prose. Every agent action is recorded locally in `.claude/audit/`,
+a git-ignored directory.

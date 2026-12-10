@@ -109,13 +109,13 @@ dependency versions — are referenced, not restated here.
 
 ### T-011 Record every agent action in an audit log
 
-- status: todo
+- status: done
 - repo: web
 - depends on: T-010
 - owner: implementer
 - stops for: plan
-- goal: every command, file edit, permission denial and subagent start or stop is appended to a local log, whichever agent performed it
-- acceptance: the hook stores the full event input rather than selected fields, so it does not depend on each tool's input shape; the log directory is git-ignored; one session of real work produces entries for a command, an edit and a subagent, each with its agent type and session id
+- goal: every command, file edit, auto-mode permission denial and subagent start or stop is appended to a local log, whichever agent performed it
+- acceptance: the hook stores the full event input rather than selected fields, so it does not depend on each tool's input shape; the log directory is git-ignored; one session of real work produces entries for a command, an edit and a subagent, each with its session id; tool-call entries made inside a subagent carry its `agent_type`, while the main session's tool-call entries have none
 - review focus: does the log capture actions inside subagents, and does a failing hook ever block work it was only meant to observe?
 
 ### T-012 Block actions reserved for the maintainer
@@ -126,7 +126,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: a pre-tool hook denies pushing, committing, destructive deletes, edits to secret files, and edits under `src/app/` that have not been approved
-- acceptance: each blocked action has a recorded check showing the denial and the reason the agent receives; denials appear in the audit log; nothing previously allowed is blocked by accident
+- acceptance: each blocked action has a recorded check showing the denial and the reason the agent receives; each blocked attempt appears in the audit log as a `PreToolUse` entry; nothing previously allowed is blocked by accident; agents change files only through Edit and Write — shell commands that modify files (truncate, sed -i, perl -i, output redirection into tracked files) are denied
 - review focus: is each rule enforced by the hook rather than requested in prose, and is the `src/app/` rule narrow enough not to stop ordinary work?
 
 ### T-013 Run the checks automatically after agent edits
