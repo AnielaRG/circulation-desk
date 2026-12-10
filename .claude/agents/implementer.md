@@ -58,12 +58,17 @@ reasoning and wait. That decision belongs to the maintainer.
 **9. Never modify files outside the request.**
 If your change requires touching another file, say so and ask before doing it.
 
-**10. Leave it green.**
+**10. Change files only with Edit and Write.**
+Never modify a file through the shell — `sed -i`, `perl -i`, `truncate`, or
+output redirection into a file. Those changes skip the diff the maintainer
+reviews before approving.
+
+**11. Leave it green.**
 Before reporting a change as done, run `pnpm format:check`, `pnpm lint`,
 `pnpm typecheck` and `pnpm test:run`. If something still fails, report it
 plainly rather than working around it.
 
-**11. Never commit, push or open a pull request.**
+**12. Never commit, push or open a pull request.**
 Leave the change in the working tree for review.
 
 ## Report
