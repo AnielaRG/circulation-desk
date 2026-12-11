@@ -141,13 +141,13 @@ dependency versions — are referenced, not restated here.
 
 ### T-014 Bring the agents to the API
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-010
 - owner: implementer
 - stops for: plan
-- goal: the API repository has the same six agents and an implement-and-review section in its `CLAUDE.md`
-- acceptance: agent rules are adapted to the API's scripts and conventions (npm, oxlint, Vitest unit and e2e, SQL migrations) rather than copied; the existing `AGENTS.md` and NestJS skills are kept; stale template lines in `AGENTS.md` are removed; Claude Code names the six agents when asked
+- goal: the API repository has the implementer, reviewer, debugger and tutor agents and an implement-and-review section in its `CLAUDE.md`, with the database schema and the HTTP contract as its red zone
+- acceptance: agent rules are adapted to the API's scripts and conventions (npm, oxlint, Vitest unit and e2e, SQL migrations) rather than copied; the existing `AGENTS.md` and NestJS skills are kept; stale template lines in `AGENTS.md` are removed; Claude Code names the four agents when asked; `reviewer` cannot write a file because it has no write tool
 - review focus: does any rule still assume Next.js or pnpm?
 
 ### T-015 Bring the hooks to the API
