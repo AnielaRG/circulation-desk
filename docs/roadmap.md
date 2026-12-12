@@ -192,7 +192,7 @@ dependency versions — are referenced, not restated here.
 - owner: maintainer
 - stops for: decision
 - goal: a recorded choice for the API client — generated from the OpenAPI document or written by hand — and for how responses are validated
-- acceptance: the ADR covers where the API base URL comes from, whether requests run only on the server (which removes the need for CORS), and how API errors reach the UI
+- acceptance: the ADR covers where the API base URL comes from, whether requests run only on the server (which removes the need for CORS), and how API errors reach the UI; API routes the web app uses declare their response schemas in OpenAPI before a client is generated from it
 
 ### T-023 Align the web directory layout with an API-backed frontend
 
@@ -210,12 +210,12 @@ dependency versions — are referenced, not restated here.
 
 ### T-030 List a member's loans
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-003
 - owner: implementer
 - stops for: plan
-- goal: `GET /members/:id/loans` returns a member's loans filtered by status — active, overdue or returned — with pagination
+- goal: `GET /members/:id/loans` returns a member's loans filtered by status — current, overdue or returned — with pagination
 - acceptance: overdue is derived from the due date at request time, not stored; one clock is used consistently between the query and the pure `isOverdue` function; an unknown member returns 404 and a member without loans an empty page; an invalid status returns 400; unit tests cover the exact due moment and one second on each side
 - review focus: where "now" comes from, and whether the query and the pure function can ever disagree
 
@@ -227,7 +227,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: none
 - goal: `GET /loans/overdue` returns every overdue loan with its member and book, paginated
-- acceptance: any new index is justified with `EXPLAIN` output, not added in advance
+- acceptance: any new index is justified with `EXPLAIN` output, not added in advance; `borrow` and `returnLoan` read the time from `Clock`, so every time the API records or compares comes from one source, and a loan returned after its due date is covered by an e2e test
 
 ### T-032 Search and sort books
 
@@ -289,6 +289,26 @@ dependency versions — are referenced, not restated here.
 - stops for: decision
 - goal: a member can sign in and see only their own loans and reservations
 - acceptance: the member id comes from the session, never from a request parameter the member controls
+
+### T-038 Fix the foreign-key error code and the e2e book setup
+
+- status: todo
+- repo: api
+- depends on: T-003
+- owner: implementer
+- stops for: none
+- goal: `FOREIGN_KEY_VIOLATION` holds the foreign-key code and the e2e setup asserts that a book was created
+- acceptance: the constant is `23503`, not the unique-violation code, or it is removed if no code path can raise a foreign-key violation; `createBook` in the e2e setup fails when the request does not return 201
+
+### T-039 Reject a page number the database cannot serve
+
+- status: todo
+- repo: api
+- depends on: T-030
+- owner: implementer
+- stops for: decision
+- goal: a very large `page` returns 400 instead of 500 on every paginated route
+- acceptance: the upper bound and how it is derived are recorded; validation covers `GET /books` and `GET /members/:id/loans`; e2e tests show the bound and one past it
 
 ---
 
