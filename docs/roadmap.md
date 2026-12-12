@@ -292,7 +292,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-038 Fix the foreign-key error code and the e2e book setup
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-003
 - owner: implementer
