@@ -103,6 +103,8 @@ Code — application code, tests, configuration, fixtures and documentation
 drafts — is written by the `implementer` agent. Every other agent is read-only,
 enforced by the tool list in its definition.
 
+Agents change files only with Edit and Write. Shell commands that modify files are denied by `.claude/hooks/block-actions.mjs`, which also lists every rule it enforces.
+
 1. `implementer` proposes a plan, then writes the change and leaves the checks
    passing.
 2. `reviewer` reads the diff and reports findings without fixing them.
