@@ -120,7 +120,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-012 Block actions reserved for the maintainer
 
-- status: todo
+- status: done
 - repo: web
 - depends on: T-011
 - owner: implementer
