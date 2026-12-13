@@ -221,7 +221,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-031 List overdue loans
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-030
 - owner: implementer
