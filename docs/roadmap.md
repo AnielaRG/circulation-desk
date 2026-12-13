@@ -308,7 +308,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: decision
 - goal: a very large `page` returns 400 instead of 500 on every paginated route
-- acceptance: the upper bound and how it is derived are recorded; validation covers `GET /books` and `GET /members/:id/loans`; e2e tests show the bound and one past it
+- acceptance: the upper bound and how it is derived are recorded; validation covers every paginated route (`GET /books`, `GET /members/:id/loans`, `GET /loans/overdue`); e2e tests show the bound and one past it
 
 ---
 
