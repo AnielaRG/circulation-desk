@@ -1,37 +1,50 @@
 // Claude Code PreToolUse hook: denies actions reserved for the maintainer (T-012).
 //
+// It guards against accidental actions by a cooperating agent, not against a determined
+// bypass: everything under "Not seen" below is a way through.
+//
 // Bash commands are split into simple commands (on ; && || | & newlines and parentheses,
-// inside $( ), backticks, <( ), bash -c / sh -c strings, eval and find -exec) and each one is
-// checked. A shell that takes its script from stdin is denied, since the script is not parsed.
-// Edit, Write and NotebookEdit are checked by the path they write to.
+// inside $( ), backticks, <( ), bash -c / sh -c strings, env -S, eval and find -exec) and
+// each one is checked. Syntax the parser does not follow is denied rather than guessed at:
+// $'…', ${…} holding a substitution or quote, $((…)) holding a substitution, ((…)),
+// function definitions, a -c, -S or eval argument built by substitution, and a shell with
+// neither -c nor a script file. Edit, Write and NotebookEdit are checked by the path they
+// write to; paths are compared ignoring case.
 //
 // Fail closed: a deny or ask is printed as JSON with exit code 0; any error exits 2, which
 // Claude Code treats as "block the tool call and show stderr to the model". Failures before
 // this file can handle them (a syntax error exits 1, missing node exits 127) are mapped to
-// exit 2 by `|| exit 2` in the settings command.
+// exit 2 by `|| exit 2` in the settings command. A hook timeout is not an exit code, so a
+// call whose hook times out still goes through.
 //
-// Known gaps — the hook does not see:
+// Not seen — the hook allows these:
 // - package scripts and tools that write files: pnpm <script>, npx, pnpm exec, make,
 //   prettier --write, eslint --fix (formatters are allowed on purpose)
-// - code run by an interpreter: node -e, python -c, ruby -e, script files (also bash <(…)),
-//   source, and shells other than bash, sh, zsh and dash
-// - a shell that is not first in a piped group, as in cat x | (cd y; bash)
-// - files written by find -fprint, -fprintf and -fls
-// - shell aliases and functions (the Bash tool loads the user's profile), git aliases
-//   (git -c alias.ci=commit ci), and commands built from variables ($g push, eval "$x")
+// - code run by an interpreter: node -e, python -c, ruby -e, awk, sed's w command, script
+//   files, source, and shells other than bash, sh, zsh and dash
+// - aliases and functions defined before the call (the Bash tool loads the user's profile),
+//   git aliases and config overrides (git -c alias.ci=commit ci, -c clean.requireForce=false),
+//   and commands built from variables ($g push, bash -c "$x", eval "$x")
+// - runners the hook does not unwrap: caffeinate, stdbuf, script, coproc, and xargs long
+//   options with a separate value (xargs --max-args 1 git push)
 // - other file-changing commands: cp, mv, touch, ln, mkdir, install, dd of=, patch,
-//   git apply, curl -o, wget -O, tar -x, unzip (plain rm, cp, mv and touch are allowed on purpose)
-// - git checkout <file> without --, git checkout -f, git switch --discard-changes,
-//   git stash drop/clear, gh pr create with options before pr
-// - redirections after cd: targets resolve against the session cwd, so cd /tmp && echo > x
-//   is denied and cd .. && echo > x may be allowed
-// - symlinks and case-insensitive paths (src/App/ on macOS) into src/app/ or .claude/
-// - [[ a > b ]] and case ... ) patterns, which are denied as redirection or unparseable
-// - ls *.sh | xargs bash, a false deny: the files are arguments, but it is read as a piped shell
+//   git apply, curl -o, wget -O, tar -x, unzip, find -fprint/-fprintf/-fls
+//   (plain rm, cp, mv and touch are allowed on purpose)
+// - other ways to commit, discard or publish: git commit-tree with update-ref,
+//   git checkout <file> without --, git checkout -f, git switch --discard-changes,
+//   git stash drop/clear, gh api, gh pr create with options before pr
+// - other ways to delete volumes: docker volume rm, docker options before compose
+//   (docker --context x compose down -v)
+// - redirections after cd ..: targets resolve against the session cwd
+// - symlinks into src/app/, .claude/ or the project
 // - MCP tools and any tool other than Bash, Edit, Write and NotebookEdit
-// - failures before this file runs: a syntax error or missing node exits 1 or 127, which the
-//   settings command maps to exit 2
-// - a hook timeout: it is not mapped to exit 2, so the call still goes through
+//
+// False denies — ordinary commands the hook blocks:
+// - [[ a > b ]], read as a redirection, and case … ) patterns, read as unbalanced parentheses
+// - cd /tmp && echo > x, because the target resolves against the session cwd
+// - ${…} holding quotes, such as "${X:-'a b'}", and $'…' such as $'it\'s'
+// - (( n > 0 )) and other arithmetic commands
+// - a shell with no -c and no file even when it only gets arguments, as in ls *.sh | xargs bash
 import { writeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
@@ -62,6 +75,7 @@ const GIT_DENIED = {
   commit:
     'committing is reserved for the maintainer. Leave the change in the working tree for review.',
   push: 'pushing is reserved for the maintainer.',
+  pull: 'git pull merges or rebases, which is reserved for the maintainer.',
   restore: `git restore ${DISCARDS}`,
 }
 const GIT_REWRITES = new Set(['merge', 'rebase', 'cherry-pick', 'revert', 'am'])
@@ -72,6 +86,7 @@ const GIT_VALUE_OPTIONS = new Set([
   '--work-tree',
   '--namespace',
   '--config-env',
+  '--attr-source',
 ])
 
 const WRAPPERS = {
@@ -80,7 +95,7 @@ const WRAPPERS = {
   exec: { valueOptions: ['-a'] },
   nohup: {},
   time: {},
-  env: { valueOptions: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'] },
+  env: { valueOptions: ['-u', '-C', '--unset', '--chdir'] },
   nice: { valueOptions: ['-n', '--adjustment'] },
   timeout: { valueOptions: ['-s', '-k', '--signal', '--kill-after'], positional: 1 },
   sudo: { valueOptions: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U'] },
@@ -99,7 +114,8 @@ const RESERVED_WORDS = new Set([
   'until',
 ])
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash'])
-const STDIN_OPERATORS = new Set(['<', '<<', '<<-', '<<<'])
+// The stand-in word for a command substitution, whose output the hook cannot know.
+const SUBSTITUTION = '$(…)'
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/
 const REDIRECT_OPERATORS = ['&>>', '&>', '>>', '>|', '>&', '<<<', '<<-', '<<', '<>', '<&', '>', '<']
@@ -110,8 +126,10 @@ const ask = (reason) => ({ decision: 'ask', reason })
 
 class ParseError extends Error {}
 
+// Ignores case, as the default macOS file system does.
 function isInside(path, dir) {
-  return path === dir || path.startsWith(dir + sep)
+  const [lowerPath, lowerDir] = [path.toLowerCase(), dir.toLowerCase()]
+  return lowerPath === lowerDir || lowerPath.startsWith(lowerDir + sep)
 }
 
 function writesIntoProject(target, base) {
@@ -148,8 +166,6 @@ function parseList(state, closer, out) {
   let redirect = null
   let heredocs = []
   let depth = 0
-  // Set by | and kept until the next command, which reads the pipe on stdin.
-  let piped = false
 
   const append = (text) => {
     word = (word ?? '') + text
@@ -158,7 +174,6 @@ function parseList(state, closer, out) {
     if (word === null) return
     if (redirect === '<<' || redirect === '<<-') {
       heredocs.push({ delimiter: word, stripTabs: redirect === '<<-' })
-      redirects.push({ operator: redirect, target: word })
     } else if (redirect) {
       redirects.push({ operator: redirect, target: word })
     } else {
@@ -170,10 +185,7 @@ function parseList(state, closer, out) {
   const endCommand = () => {
     endWord()
     if (redirect) throw new ParseError('redirection without a target')
-    if (words.length > 0 || redirects.length > 0) {
-      out.push({ words, redirects, piped })
-      piped = false
-    }
+    if (words.length > 0 || redirects.length > 0) out.push({ words, redirects })
     words = []
     redirects = []
   }
@@ -207,11 +219,12 @@ function parseList(state, closer, out) {
     } else if (char === '`') {
       append(readBackticks(state, out))
     } else if (char === '$') {
+      if (next === "'") throw new ParseError("$'…' quoting")
       append(readDollar(state, out))
     } else if ((char === '<' || char === '>') && next === '(' && word === null) {
       state.i += 2
       parseList(state, ')', out)
-      append('$(…)')
+      append(SUBSTITUTION)
     } else if (char === '<' || char === '>' || (char === '&' && next === '>')) {
       // A word of digits right before the operator is a file descriptor, as in 2>.
       if (word !== null && /^\d+$/.test(word) && char !== '&') word = null
@@ -221,9 +234,13 @@ function parseList(state, closer, out) {
       state.i += redirect.length
     } else if (char === ';' || char === '|' || char === '&') {
       endCommand()
-      piped = char === '|' && next !== '|'
       state.i += next === char || (char === '|' && next === '&') ? 2 : 1
     } else if (char === '(') {
+      if (next === '(') throw new ParseError('((…)) arithmetic')
+      // name() or name (): a function definition. word=() is an empty array, so allowed.
+      if (/^\(\s*\)/.test(src.slice(state.i)) && !word?.endsWith('=')) {
+        throw new ParseError('a function definition')
+      }
       endCommand()
       depth++
       state.i++
@@ -293,9 +310,11 @@ function readBackticks(state, out) {
   const inner = src.slice(state.i + 1, end).replace(/\\([`$\\])/g, '$1')
   out.push(...parseCommand(inner))
   state.i = end + 1
-  return '$(…)'
+  return SUBSTITUTION
 }
 
+// The bodies of $((…)) and ${…} are skipped, not parsed, so a body that could run a command
+// or hide the closing brace is denied.
 function readDollar(state, out) {
   const { src } = state
   if (src.startsWith('$((', state.i)) {
@@ -303,6 +322,9 @@ function readDollar(state, out) {
     for (let end = state.i + 1; end < src.length; end++) {
       if (src[end] === '(') parens++
       if (src[end] === ')' && --parens === 0) {
+        if (/\$[({]|`/.test(src.slice(state.i + 3, end))) {
+          throw new ParseError('$((…)) holding a substitution')
+        }
         state.i = end + 1
         return '$((…))'
       }
@@ -312,11 +334,14 @@ function readDollar(state, out) {
   if (src[state.i + 1] === '(') {
     state.i += 2
     parseList(state, ')', out)
-    return '$(…)'
+    return SUBSTITUTION
   }
   if (src[state.i + 1] === '{') {
     const end = src.indexOf('}', state.i)
     if (end === -1) throw new ParseError('unterminated ${')
+    if (/\$[({]|[`'"]/.test(src.slice(state.i + 2, end))) {
+      throw new ParseError('${…} holding a substitution or quote')
+    }
     state.i = end + 1
     return '${…}'
   }
@@ -337,6 +362,13 @@ function unwrap(words) {
     if (!wrapper) return words.slice(i)
     i++
     while (i < words.length && words[i].startsWith('-')) {
+      // env -S splits its value into a command, so it is checked like eval.
+      const split = wrapper === WRAPPERS.env && /^(-S|--split-string=?)(.*)$/s.exec(words[i])
+      if (split) {
+        const inline = split[2] !== '' || split[1].endsWith('=')
+        const value = inline ? split[2] : (words[i + 1] ?? '')
+        return ['eval', value, ...words.slice(i + (inline ? 1 : 2))]
+      }
       if (wrapper.valueOptions?.includes(words[i])) i++
       i++
     }
@@ -345,16 +377,23 @@ function unwrap(words) {
   return []
 }
 
-// True if a shell given these arguments takes its script from stdin rather than from -c or a file.
-function readsScriptFromStdin(args) {
+// What a shell runs, from its arguments: { command } with -c, { file } for a script file,
+// or {} when it reads its script from stdin. Options taking a value (-o, -O, a cluster
+// ending in o such as -euo, --rcfile, --init-file) skip that value.
+function shellScript(args) {
+  let commandMode = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
-    if (arg === '-' || arg === '/dev/stdin' || hasShortFlag(arg, 's')) return true
-    if (arg === '--') return args[i + 1] === undefined
-    if (!/^[-+]/.test(arg)) return false
+    if (arg === '--' || arg === '-' || !/^[-+]/.test(arg)) {
+      const operand = arg === '--' ? args[i + 1] : arg
+      if (operand === undefined) return {}
+      return commandMode ? { command: operand } : { file: operand }
+    }
+    if (hasShortFlag(arg, 's')) return {}
+    if (hasShortFlag(arg, 'c')) commandMode = true
     if (/^[-+][a-zA-Z]*[oO]$/.test(arg) || arg === '--rcfile' || arg === '--init-file') i++
   }
-  return true
+  return {}
 }
 
 // The commands that find runs itself: the words after -exec and its variants, up to ; or {} +.
@@ -380,7 +419,16 @@ function checkCommand(command, base) {
   return null
 }
 
-function checkSimpleCommand({ words, redirects, piped }, base) {
+// Checks a script passed as a string (bash -c, eval, env -S). One built by command
+// substitution cannot be read, so it is denied.
+function checkScript(script, base) {
+  if (script.includes(SUBSTITUTION)) {
+    throw new ParseError('a -c, -S or eval argument built from a substitution')
+  }
+  return checkCommand(script, base)
+}
+
+function checkSimpleCommand({ words, redirects }, base) {
   for (const { operator, target } of redirects) {
     if (!WRITE_OPERATORS.has(operator)) continue
     if (operator === '>&' && /^(\d+|-)$/.test(target)) continue
@@ -393,26 +441,30 @@ function checkSimpleCommand({ words, redirects, piped }, base) {
 
   const [first, ...args] = unwrap(words)
   if (first === undefined) return null
+  if (first === 'function') throw new ParseError('a function definition')
   const name = basename(first)
 
   if (SHELLS.has(name)) {
-    const flag = args.findIndex((arg) => hasShortFlag(arg, 'c'))
-    if (flag !== -1) {
-      return args[flag + 1] === undefined ? null : checkCommand(args[flag + 1], base)
-    }
-    const fed = piped || redirects.some(({ operator }) => STDIN_OPERATORS.has(operator))
-    return fed && readsScriptFromStdin(args)
+    if (args.includes('--version') || args.includes('--help')) return null
+    const { command, file } = shellScript(args)
+    if (command !== undefined) return checkScript(command, base)
+    // A script file is allowed unless it is stdin in disguise or the output of <(…).
+    const fromStdin =
+      file === undefined ||
+      /^(-|\/dev\/stdin|\/dev\/fd\/.*)$/.test(file) ||
+      file.includes(SUBSTITUTION)
+    return fromStdin
       ? deny('run shell scripts through the Bash tool directly, not via stdin')
       : null
   }
 
   switch (name) {
     case 'eval':
-      return checkCommand(args.join(' '), base)
+      return checkScript(args.join(' '), base)
     case 'git':
       return checkGit(args)
     case 'gh':
-      return args[0] === 'pr' && (args[1] === 'create' || args[1] === 'merge')
+      return args[0] === 'pr' && ['create', 'new', 'merge'].includes(args[1])
         ? deny('opening and merging pull requests is reserved for the maintainer.')
         : null
     case 'rm':
@@ -431,7 +483,8 @@ function checkSimpleCommand({ words, redirects, piped }, base) {
     case 'docker-compose':
       return checkComposeDown(args)
     case 'sed':
-      return args.some((arg) => arg.startsWith('--i') || hasShortFlag(arg, 'i', 'efl'))
+      // -I is the in-place flag of macOS sed.
+      return args.some((arg) => arg.startsWith('--i') || hasShortFlag(arg, 'iI', 'efl'))
         ? deny(`sed -i modifies files through the shell. ${EDIT_ONLY}`)
         : null
     case 'perl':
@@ -494,11 +547,13 @@ function checkComposeDown(args) {
 
 function checkPath(filePath, base) {
   const path = resolve(base, filePath)
-  const name = basename(path)
+  // Lower case, so .ENV.local cannot get past on a case-insensitive file system.
+  const name = basename(path).toLowerCase()
+  const settingsLocal = join(repoRoot, '.claude', 'settings.local.json')
   if (
     name === '.env' ||
     name.startsWith('.env.') ||
-    path === join(repoRoot, '.claude', 'settings.local.json')
+    path.toLowerCase() === settingsLocal.toLowerCase()
   ) {
     return deny('secret files are edited only by the maintainer.')
   }
@@ -518,11 +573,14 @@ function decide({ tool_name: tool, tool_input: toolInput, cwd }) {
   if (tool === 'Edit' || tool === 'Write') return checkPath(toolInput.file_path, base)
   if (tool === 'NotebookEdit') return checkPath(toolInput.notebook_path, base)
   if (tool !== 'Bash') return null
+  if (typeof toolInput.command !== 'string') throw new TypeError('command is not a string')
   try {
     return checkCommand(toolInput.command, base)
   } catch (error) {
     if (!(error instanceof ParseError)) throw error
-    return deny('this command could not be parsed safely. Split it into simpler commands.')
+    return deny(
+      `this command could not be parsed safely (${error.message}). Split it into simpler commands.`,
+    )
   }
 }
 
