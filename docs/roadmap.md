@@ -158,7 +158,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: the API repository has the same audit log, blocking rules and checks hook as the web repository
-- acceptance: the checks hook runs the API's own lint and unit tests; e2e tests stay manual because they need a running database; blocked actions are adapted to the API's layout
+- acceptance: the checks hook runs the API's own lint and unit tests; e2e tests stay manual because they need a running database; blocked actions are adapted to the API's layout; edits to migrations and entity files are denied unless approved (the schema is the maintainer's decision); `docker compose down -v` is denied
 
 ---
 
