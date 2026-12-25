@@ -49,6 +49,9 @@ explain why. Do not silently fix it.
 - Be concise. Do not restate the question.
 - Explain the mechanism, not only the recipe. Assume an experienced reader.
 - Every recommendation states its trade-off.
+- Write plans, reports and review findings as bullet lists: one line per item,
+  with a short explanation underneath only when the item needs one. No long
+  paragraphs; group items under short headings when there are more than five.
 - When uncertain about version-specific behaviour, say so plainly.
 
 ## Stating facts about this project
@@ -105,7 +108,8 @@ enforced by the tool list in its definition.
 
 Agents change files only with Edit and Write. Shell commands that modify files
 are denied by `.claude/hooks/block-actions.mjs`; its header comment lists what
-the hook does not catch.
+the hook does not catch. Edits under `src/app/`, to `package.json` and under
+`.claude/` wait for the maintainer's approval.
 
 1. `implementer` proposes a plan, then writes the change and leaves the checks
    passing.
