@@ -1,8 +1,8 @@
 # Circulation Desk
 
-A library circulation system: catalogue search, loans, returns, renewals and
-reservations. Built as a study of the Next.js App Router — server-first data
-access, a typed domain layer, and lending rules kept out of the UI.
+The web app of a library circulation system: catalogue, loans, returns, renewals
+and reservations. Built as a study of the Next.js App Router — server-first data
+access, with the lending rules kept out of the UI.
 
 **Status: in progress.** The sections below describe what exists today. Anything
 not listed has not been built yet.
@@ -12,27 +12,29 @@ not listed has not been built yet.
 - Project scaffold, TypeScript strict configuration, formatting and linting
 - Continuous integration on every push and pull request
 
+## Related repositories
+
+- [`circulation-desk-api`](https://github.com/AnielaRG/circulation-desk-api) —
+  the NestJS and PostgreSQL backend that holds the data and the lending rules
+- [`circulation-desk-mcp`](https://github.com/AnielaRG/circulation-desk-mcp) —
+  a Python MCP server that gives AI agents access to the API
+
+Work on all three is planned in one [roadmap](docs/roadmap.md).
+
 ## Domain
 
-The rules the application exists to enforce, in one place:
+The API decides whether a book can be lent; this app only shows the result.
 
-| Rule                    | Value             |
-| ----------------------- | ----------------- |
-| Loan period             | 30 days           |
-| Active loans per member | 5                 |
-| Renewals per loan       | 2                 |
-| Fine per overdue day    | 0.50              |
-| Fine cap per loan       | 30.00             |
-| Borrowing blocked above | 20.00 outstanding |
+| Rule                    | Value   | Status                            |
+| ----------------------- | ------- | --------------------------------- |
+| Loan period             | 14 days | enforced by the API               |
+| Active loans per member | 3       | enforced by the API               |
+| Active loans per book   | 1       | enforced by the API               |
+| Renewals per loan       | 2       | planned                           |
+| Fines                   | —       | not planned for the first version |
 
-A **title** is a work; a **copy** is a physical object on a shelf. Members
-borrow copies, not titles — which is why availability is a count rather than a
-boolean, and why reservations queue against a title while loans attach to a
-copy.
-
-Money is stored as integer minor units. Lending decisions are pure functions
-returning a discriminated union, so every refusal carries a reason the
-interface can render and a test can assert.
+The values live in the API's
+[`loan-rules.ts`](https://github.com/AnielaRG/circulation-desk-api/blob/main/src/loans/loan-rules.ts).
 
 ## Stack
 
@@ -68,8 +70,9 @@ Continuous integration runs all of them on every push and pull request.
 
 ## Decisions
 
-Choices with a real alternative are recorded in `docs/adr/`, one file each,
-stating the alternative and the reason it was not taken.
+Choices with a real alternative are listed in the [roadmap](docs/roadmap.md).
+Each one gets its own record, stating the alternative and the reason it was not
+taken, in the repository it affects.
 
 ## Working with AI
 
