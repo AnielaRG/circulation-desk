@@ -16,9 +16,9 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** tools that use the new search. Conversations with the agent showed it
-  could not find a member by name or tell whether a book is available. The API now
-  answers both; the MCP server comes next.
+- **Now:** finishing the agent. It can find a member by name and tell whether a book
+  is available, two gaps that conversations with it had shown. What is left is when
+  a copy comes back, and a repeatable check of how well the agent does.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -349,7 +349,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-072 Find members through the tools
 
-- status: todo
+- status: done
 - repo: mcp
 - depends on: T-070
 - owner: implementer
@@ -359,7 +359,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-073 Search books and show availability through the tools
 
-- status: todo
+- status: done
 - repo: mcp
 - depends on: T-032, T-039, T-071
 - owner: implementer
@@ -368,11 +368,21 @@ dependency versions — are referenced, not restated here.
 - acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; the readme's example and known limitation are updated from a real conversation
 - review focus: do the tool descriptions still match what the API returns?
 
+### T-088 Show when a copy comes back through the tools
+
+- status: todo
+- repo: mcp
+- depends on: T-073, T-086
+- owner: implementer
+- stops for: decision
+- goal: an agent can say which copies of a book are free and when the others are due back
+- acceptance: a read-only tool lists a book's copies with their inventory number and the due date of the active loan; an overdue loan is reported as overdue, not as a date to wait for; no member data reaches the model; the readme's example comes from a real conversation
+
 ### T-079 Evaluate the agent on real requests
 
 - status: todo
 - repo: mcp
-- depends on: T-072, T-073
+- depends on: T-072, T-073, T-088
 - owner: implementer
 - stops for: plan
 - goal: a repeatable run shows whether an agent uses the tools correctly
