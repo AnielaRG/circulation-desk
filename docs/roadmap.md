@@ -16,9 +16,9 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** availability and search for books, then tools that use them.
-  Conversations with the agent showed it could not find a member by name or tell
-  whether a book is available. The API can now find members.
+- **Now:** tools that use the new search. Conversations with the agent showed it
+  could not find a member by name or tell whether a book is available. The API now
+  answers both; the MCP server comes next.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -318,7 +318,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-071 Show how many copies are available
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-085
 - owner: implementer
@@ -329,7 +329,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-032 Search and sort books
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-001
 - owner: implementer
@@ -339,7 +339,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-039 Reject a page number the database cannot serve
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-030
 - owner: implementer
