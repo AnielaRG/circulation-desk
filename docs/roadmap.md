@@ -16,7 +16,7 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** several copies of one book, then search for members and books.
+- **Now:** managing the copies of a book, then search for members and books.
   Conversations with the agent showed it could not find a member by name or tell
   whether a book is available.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
@@ -285,7 +285,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-085 Lend copies of a book
 
-- status: todo
+- status: done
 - repo: api, web, mcp
 - depends on: T-021
 - owner: implementer
@@ -364,7 +364,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: decision
 - goal: an agent can find a book by a search term and say how many copies are free
-- acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; loan tools describe the copy that the API now returns; the readme's example and known limitation are updated from a real conversation
+- acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; the readme's example and known limitation are updated from a real conversation
 - review focus: do the tool descriptions still match what the API returns?
 
 ### T-079 Evaluate the agent on real requests
