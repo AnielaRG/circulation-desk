@@ -16,9 +16,9 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** managing the copies of a book, then search for members and books.
+- **Now:** availability and search for books, then tools that use them.
   Conversations with the agent showed it could not find a member by name or tell
-  whether a book is available.
+  whether a book is available. The API can now find members.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -296,7 +296,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-086 Add and list the copies of a book
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-085
 - owner: implementer
@@ -306,7 +306,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-070 Find members by name
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-002
 - owner: implementer
@@ -314,6 +314,7 @@ dependency versions — are referenced, not restated here.
 - goal: members can be listed with pagination and searched by name
 - acceptance: the plan states which member fields the list returns and why; the route is open until T-036 limits it to librarians, so the API is not deployed before then; two members with the same name can be told apart; e2e tests cover a match, several matches and an empty result
 - review focus: does the list expose more personal data than its callers need?
+- decision: members are told apart by a library card number, not by email address. Recorded in the API as `docs/adr/0002-library-card-number.md`
 
 ### T-071 Show how many copies are available
 
@@ -354,7 +355,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: decision
 - goal: an agent can go from a member's name to their id, so "lend this book to Piotr" works without asking for an id
-- acceptance: the tool passes on an allowlist of fields without the email address, whatever the API returns; when several members match, the agent asks instead of choosing; tool descriptions that say where member ids come from are updated; the readme's example and known limitation are updated from a real conversation
+- acceptance: the tool passes on only the id, the name and the card number, whatever the API returns; when several members match, the agent asks which card number is meant instead of choosing; tool descriptions that say where member ids come from are updated; the readme's example and known limitation are updated from a real conversation
 
 ### T-073 Search books and show availability through the tools
 
@@ -422,7 +423,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: every route requires the role that T-080 gives it
-- acceptance: reading the catalogue needs no account; a missing credential returns 401 and a wrong role 403; tests cover a missing credential, a member and a librarian on every protected route; a new route without a declared role is refused rather than open
+- acceptance: reading the catalogue needs no account; a missing credential returns 401 and a wrong role 403; tests cover a missing credential, a member and a librarian on every protected route; a new route without a declared role is refused rather than open; `GET /members/:id`, which returns the email address, and the member list are closed to everyone but librarians
 - review focus: is there a route that was open before and still is by accident?
 
 ### T-074 Sign the MCP server in to the API
