@@ -23,15 +23,17 @@ Work on all three is planned in one [roadmap](docs/roadmap.md).
 
 ## Domain
 
-The API decides whether a book can be lent; this app only shows the result.
+A book is a title with one or more copies, and members borrow copies. The API
+decides whether a book can be lent; this app only shows the result.
 
-| Rule                    | Value   | Status                            |
-| ----------------------- | ------- | --------------------------------- |
-| Loan period             | 14 days | enforced by the API               |
-| Active loans per member | 3       | enforced by the API               |
-| Active loans per book   | 1       | enforced by the API               |
-| Renewals per loan       | 2       | planned                           |
-| Fines                   | —       | not planned for the first version |
+| Rule                          | Value   | Status                            |
+| ----------------------------- | ------- | --------------------------------- |
+| Loan period                   | 14 days | enforced by the API               |
+| Active loans per member       | 3       | enforced by the API               |
+| Active loans per copy         | 1       | enforced by the API               |
+| Copies of one book per member | 1       | enforced by the API               |
+| Renewals per loan             | 2       | planned                           |
+| Fines                         | —       | not planned for the first version |
 
 The values live in the API's
 [`loan-rules.ts`](https://github.com/AnielaRG/circulation-desk-api/blob/main/src/loans/loan-rules.ts).
