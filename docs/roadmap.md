@@ -16,8 +16,9 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** search for members and books, because conversations with the agent
-  showed it could not find a member by name or tell whether a book is available.
+- **Now:** several copies of one book, then search for members and books.
+  Conversations with the agent showed it could not find a member by name or tell
+  whether a book is available.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -244,7 +245,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-015 Bring the hooks to the API
 
-- status: review
+- status: done
 - repo: api
 - depends on: T-011, T-012, T-014
 - owner: implementer
@@ -258,7 +259,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-020 Make one source of truth for the lending rules
 
-- status: review
+- status: done
 - repo: web, api, mcp
 - depends on: none
 - owner: maintainer
@@ -269,18 +270,39 @@ dependency versions — are referenced, not restated here.
 
 ### T-021 Decide whether a book is a title or a copy
 
-- status: todo
+- status: done
 - repo: api
 - depends on: none
 - owner: maintainer
 - stops for: decision
 - goal: a recorded choice between keeping `Book` as a single borrowable item and splitting it into titles and copies
 - acceptance: the ADR states what a reservation attaches to under the chosen model and what the migration would cost
-- decision: a book stays a single borrowable item; it is available or it is not, and a reservation attaches to the book. The ADR is still to be written
+- decision: a book is a title and members borrow copies; borrowing still names the book and the API picks a free copy; a reservation attaches to the book. Recorded in the API as `docs/adr/0001-titles-and-copies.md`
 
 ---
 
-## Phase 3 — Search, and an agent that can use it
+## Phase 3 — Copies, search, and an agent that can use them
+
+### T-085 Lend copies of a book
+
+- status: todo
+- repo: api, web, mcp
+- depends on: T-021
+- owner: implementer
+- stops for: plan
+- goal: a book can have several copies, and each loan is for one of them
+- acceptance: the schema follows the ADR — a `copies` table, `copy_id` on loans, one active loan per copy and one active loan per member and book, all enforced by the database; the migration gives existing books one copy each and keeps every loan; `POST /loans` keeps its request body; a book without loan history can still be deleted together with its copies; e2e tests cover two members borrowing two copies, no free copy left, the same member asking for a second copy, and two parallel requests for the last copy; the seed has a book with several copies; the readmes that say "one active loan per book" are corrected in the same step
+- review focus: can two requests ever get the same copy, and does the migration run on a database that already has loans?
+
+### T-086 Add and list the copies of a book
+
+- status: todo
+- repo: api
+- depends on: T-085
+- owner: implementer
+- stops for: plan
+- goal: a copy can be added to a book, and a book's copies can be listed with their state
+- acceptance: the API gives the inventory number; each copy in the list says whether it is on loan; an unknown book returns 404
 
 ### T-070 Find members by name
 
@@ -293,15 +315,15 @@ dependency versions — are referenced, not restated here.
 - acceptance: the plan states which member fields the list returns and why; the route is open until T-036 limits it to librarians, so the API is not deployed before then; two members with the same name can be told apart; e2e tests cover a match, several matches and an empty result
 - review focus: does the list expose more personal data than its callers need?
 
-### T-071 Show whether a book is available
+### T-071 Show how many copies are available
 
 - status: todo
 - repo: api
-- depends on: T-003, T-021
+- depends on: T-085
 - owner: implementer
 - stops for: plan
-- goal: the books list and a single book say whether the book can be borrowed now
-- acceptance: availability is computed from active loans, not stored; it is a yes or no, following the T-021 decision; the list does not run one query per book
+- goal: the books list and a single book say how many copies are free and how many there are
+- acceptance: availability is computed from active loans, not stored; the list does not run one query per book
 - review focus: can the shown availability and the check made when borrowing disagree?
 
 ### T-032 Search and sort books
@@ -341,8 +363,8 @@ dependency versions — are referenced, not restated here.
 - depends on: T-032, T-039, T-071
 - owner: implementer
 - stops for: decision
-- goal: an agent can find a book by a search term and say whether it is available
-- acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; the readme's example and known limitation are updated from a real conversation
+- goal: an agent can find a book by a search term and say how many copies are free
+- acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; loan tools describe the copy that the API now returns; the readme's example and known limitation are updated from a real conversation
 - review focus: do the tool descriptions still match what the API returns?
 
 ### T-079 Evaluate the agent on real requests
@@ -472,10 +494,10 @@ dependency versions — are referenced, not restated here.
 
 - status: todo
 - repo: web
-- depends on: T-040, T-083
+- depends on: T-040, T-083, T-071
 - owner: implementer
 - stops for: boundary
-- goal: `/catalogue` lists books from the API with pagination
+- goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
 - acceptance: the table receives ready data and holds no state; the page works with JavaScript disabled
 
 ### T-042 Keep search and sort order in the URL
@@ -648,5 +670,7 @@ comes.
   someone else is waiting.
 - **T-035 Fines** (`api`) — charged on late returns, stored as integer minor
   units.
+- **T-087 Withdraw a copy** (`api`) — a lost or damaged copy can no longer be lent
+  and keeps its loan history.
 - **T-013 Checks after every agent edit** (`web`, `api`, `mcp`) — a hook runs each
   repository's own checks when `implementer` changes files.
