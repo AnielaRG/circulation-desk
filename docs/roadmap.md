@@ -368,15 +368,36 @@ dependency versions — are referenced, not restated here.
 - acceptance: `list_books` no longer tells the model that availability is unknown; input constraints match the API's, including the page bound from T-039; the readme's example and known limitation are updated from a real conversation
 - review focus: do the tool descriptions still match what the API returns?
 
+### T-089 Refuse a loan to a member with an overdue one
+
+- status: todo
+- repo: api, web
+- depends on: T-085, T-031
+- owner: implementer
+- stops for: none
+- goal: a member who has an overdue loan cannot borrow until it is returned
+- acceptance: the rule is a pure function in `loan-rules.ts` and is checked under the lock on the member; the refusal is a 409 with its own message; returning the overdue book makes borrowing possible again; tests cover the exact due moment and one second later; the web readme's Domain table names the rule
+- review focus: does "overdue" mean exactly the same here as in the overdue list?
+
+### T-090 Say when a copy should be back
+
+- status: todo
+- repo: api
+- depends on: T-071, T-086
+- owner: implementer
+- stops for: plan
+- goal: a book with no free copy shows how many copies are overdue and the next date one is due back
+- acceptance: the books list and a single book gain `overdueCopies` and `nextDueAt`, the earliest due date that has not passed, or null; each copy in a book's copy list says whether its loan is current or overdue; everything is computed at request time from the same clock and the same rule as the loan lists; the list does not run one query per book
+
 ### T-088 Show when a copy comes back through the tools
 
 - status: todo
 - repo: mcp
-- depends on: T-073, T-086
+- depends on: T-073, T-089, T-090
 - owner: implementer
 - stops for: decision
 - goal: an agent can say which copies of a book are free and when the others are due back
-- acceptance: a read-only tool lists a book's copies with their inventory number and the due date of the active loan; an overdue loan is reported as overdue, not as a date to wait for; no member data reaches the model; the readme's example comes from a real conversation
+- acceptance: the book tools explain `overdueCopies` and `nextDueAt`; `borrow_book` names the overdue rule; a read-only tool lists a book's copies with their inventory number and the due date of the active loan; the overdue status comes from the API and is never worked out by the model; no member data reaches the model; the readme's example comes from a real conversation
 
 ### T-079 Evaluate the agent on real requests
 
@@ -445,6 +466,16 @@ dependency versions — are referenced, not restated here.
 - stops for: decision
 - goal: the tools keep working once the API requires a signed-in librarian
 - acceptance: the server has its own credential with the librarian role, which comes from the environment and never appears in tool arguments, results or logs; a missing or rejected credential becomes a readable tool error; the evaluation run (T-079) signs in the same way; follows T-036 directly, because until then the tools for protected routes fail
+
+### T-091 Remind a member of an overdue loan
+
+- status: todo
+- repo: api, mcp
+- depends on: T-036, T-074
+- owner: implementer
+- stops for: decision
+- goal: a librarian, or an agent with their approval, can send a member a reminder about an overdue loan
+- acceptance: the API writes and sends the email from a fixed template; the request names only the loan, so the address never reaches the model; a loan that is not overdue is refused, and so is a second reminder on the same day; the ADR says how emails are sent, how a member's language is chosen, and which reminders go out on a schedule without an agent; local development catches emails instead of sending them
 
 ---
 
@@ -602,7 +633,7 @@ dependency versions — are referenced, not restated here.
 - owner: maintainer
 - stops for: decision
 - goal: a recorded choice of what a librarian and a member can each ask for, and of where the assistant's tools come from
-- acceptance: the ADR covers librarian prompts and reports (loans due soon, overdue reminders) and member reports (loans, suggestions), each marked in or out of scope; it says how a reminder reaches a member while email addresses stay out of the model's context; every item in scope becomes a task here, with the API routes it needs
+- acceptance: the ADR covers librarian prompts and reports (loans due soon, overdue reminders) and member reports (loans, suggestions), each marked in or out of scope; reminders go through the API (T-091), so email addresses stay out of the model's context; every item in scope becomes a task here, with the API routes it needs
 - decision: the web assistant uses the MCP server's tools, so one set of tools serves both Claude Code and the chat. The scope and the ADR are still to be written
 
 ### T-077 Serve the MCP server over HTTP
@@ -669,7 +700,8 @@ comes.
 
 - **T-033 Reservations** (`api`) — members queue for a book that is on loan, and
   borrowing respects the queue. The hard part is the race between a return, the
-  first person in the queue and a walk-up borrow.
+  first person in the queue and a walk-up borrow. When a copy comes back, the
+  first person is told that it waits for them.
 - **T-045 Reservations in the web app** (`web`) — join and leave a queue and see
   your position.
 - **T-076 Reservations through the MCP tools** (`mcp`) — the API decides the
