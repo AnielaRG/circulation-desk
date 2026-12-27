@@ -18,8 +18,8 @@ tooling alike, so every task follows the same format.
   rules, and an MCP server lets an AI agent do the same through its tools.
 - **Now:** finishing the agent. It can find a member by name, tell whether a book is
   available and say when a copy is due back, gaps that conversations with it had
-  shown. What is left is a repeatable check of how well the agent does, and shorter
-  tool descriptions measured with it.
+  shown. A repeatable evaluation checks it on nine real requests. What is left is
+  shorter tool descriptions, measured with that evaluation.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -402,7 +402,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-079 Evaluate the agent on real requests
 
-- status: todo
+- status: done
 - repo: mcp
 - depends on: T-072, T-073, T-088
 - owner: implementer
