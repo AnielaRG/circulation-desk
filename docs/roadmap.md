@@ -381,7 +381,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-090 Say when a copy should be back
 
-- status: todo
+- status: done
 - repo: api
 - depends on: T-071, T-086
 - owner: implementer
