@@ -370,7 +370,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-089 Refuse a loan to a member with an overdue one
 
-- status: todo
+- status: done
 - repo: api, web
 - depends on: T-085, T-031
 - owner: implementer
