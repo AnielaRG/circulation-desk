@@ -16,9 +16,10 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** finishing the agent. It can find a member by name and tell whether a book
-  is available, two gaps that conversations with it had shown. What is left is when
-  a copy comes back, and a repeatable check of how well the agent does.
+- **Now:** finishing the agent. It can find a member by name, tell whether a book is
+  available and say when a copy is due back, gaps that conversations with it had
+  shown. What is left is a repeatable check of how well the agent does, and shorter
+  tool descriptions measured with it.
 - **Next:** accounts and roles, then the web app in English and Polish, a public
   demo and a library assistant.
 - **Later:** reservations, renewals and fines.
@@ -391,7 +392,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-088 Show when a copy comes back through the tools
 
-- status: todo
+- status: done
 - repo: mcp
 - depends on: T-073, T-089, T-090
 - owner: implementer
@@ -409,6 +410,17 @@ dependency versions — are referenced, not restated here.
 - goal: a repeatable run shows whether an agent uses the tools correctly
 - acceptance: eight to ten requests, at least one in Polish, run against the seeded API, which is reset before each attempt; every request runs three times; the checks read tool calls and the resulting data, not the wording of the answer; a write with a guessed id fails the run, everything else needs two passes out of three; the run is started by hand, not in CI, because it calls a paid model and results vary; the readme shows the latest result with its date and model
 - review focus: would a check still pass if the agent did the wrong thing for the right-sounding reason?
+
+### T-092 Shorten the tool descriptions
+
+- status: todo
+- repo: mcp
+- depends on: T-079
+- owner: implementer
+- stops for: decision
+- goal: the tool descriptions say only what the model cannot see from the data, and each shared rule is written once
+- acceptance: rules shared by several tools move to the server's instructions; descriptions no longer list fields whose names explain themselves; the evaluation (T-079) runs with the same model before and after, and no request that passed before fails after; the readme shows both results and the word counts; the maintainer approves the new texts
+- review focus: does a client that does not pass the server's instructions to the model still get what it needs to avoid a wrong write?
 
 ---
 
