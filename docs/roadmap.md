@@ -455,7 +455,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: a librarian and a member can sign in, and the API knows who is calling (ADR 0003)
-- acceptance: passwords are stored only as hashes; an unknown email and a wrong password give the same answer; sign-in attempts are limited; the account is read on every request, so a disabled account is refused at once; the seed creates one account per role with invented people; tests cover both roles and a rejected sign-in
+- acceptance: an account has a name, which is shown instead of its email; passwords are stored only as hashes; an unknown email and a wrong password give the same answer; sign-in attempts are limited; the account is read on every request, so a disabled account is refused at once; the seed creates one account per role with invented people; tests cover both roles and a rejected sign-in
 
 ### T-036 Protect routes by role
 
@@ -476,7 +476,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: a program such as the MCP server can act for an account without its password
-- acceptance: a signed-in librarian can create, list and revoke tokens for their own account; a token is shown once and stored only as a hash; it has the scopes `read` and `lend` and an expiry date; it can do only what both its scopes and the role of its account allow, as in the table in ADR 0003; it cannot create or revoke tokens; tests cover a revoked token, an expired token and one without the needed scope
+- acceptance: a signed-in librarian can create, list and revoke tokens for their own account; a token is shown once and stored only as a hash; it has a name, the scopes `read` and `lend` and an expiry date; it can do only what both its scopes and the role of its account allow, as in the table in ADR 0003; it cannot create or revoke tokens; tests cover a revoked token, an expired token and one without the needed scope
 - review focus: is there a route where a token can do more than its scopes say?
 
 ### T-074 Sign the MCP server in to the API
@@ -488,6 +488,17 @@ dependency versions — are referenced, not restated here.
 - stops for: plan
 - goal: the tools keep working once the API requires an account
 - acceptance: the server uses an API token (T-093) that belongs to a librarian's account and has only the scopes `read` and `lend`; the token comes from the environment and never appears in tool arguments, results or logs; a missing, revoked or rejected token becomes a readable tool error; the evaluation run (T-079) signs in the same way; follows T-093 directly, because the tools for protected routes fail from T-036 until then
+
+### T-097 Record who lent and took back a book
+
+- status: todo
+- repo: api, mcp
+- depends on: T-093, T-074
+- owner: implementer
+- stops for: plan
+- goal: a librarian can see which account registered a loan and its return, and whether a program did it for that account
+- acceptance: a loan records the account and, for a program, the API token, separately for lending and for returning; both come from the credential and never from the request; only a librarian sees them, by name and never by email; loans made before this task keep empty values; an account or token with history is disabled or revoked, not deleted; a loan made through the MCP server names its token
+- review focus: can a caller make a loan look as if someone else had made it?
 
 ### T-094 Keep a person signed in
 
