@@ -82,9 +82,23 @@ exists.
   genuinely needs interactivity.
 - Validate data at every boundary — API responses, route parameters, form
   input, environment variables — with Zod (`docs/adr/0001-talking-to-the-api.md`).
-- Directory layout is being decided (T-023). Until then, ask before creating a
-  new top-level directory under `src/`.
 - Filters, sorting and pagination live in the URL, not in component state.
+
+**Directory layout**
+
+- `src/app/` — routes only. A page reads its parameters and hands over to a
+  feature.
+- `src/features/<name>/` — everything that belongs to one feature, such as
+  `catalogue`, with its tests beside the code.
+- `src/api/` — the server-only API client: Zod schemas, typed errors, one file for
+  each resource of the API.
+- `src/components/` — components used by at least two features. A component moves
+  here at its second use, not before.
+- `src/i18n/` — languages and the texts a person reads.
+- Imports go one way: `app` → `features` → `api`, `components` and `i18n`. Features
+  do not import each other.
+- A directory appears with its first file. Ask before adding another top-level
+  directory under `src/`.
 
 **Testing**
 
