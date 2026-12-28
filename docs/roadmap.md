@@ -449,13 +449,24 @@ dependency versions — are referenced, not restated here.
 
 ### T-023 Align the web directory layout with an API-backed frontend
 
-- status: todo
+- status: done
 - repo: web
 - depends on: T-022
 - owner: maintainer
 - stops for: decision
 - goal: `CLAUDE.md` describes the layout the code will actually use
 - acceptance: the "Directory layout" convention says where the API client, feature code and shared components live, and nothing in it assumes a database inside the web app
+- decision: code is grouped by feature; the layout and its import rules are in `CLAUDE.md`
+
+### T-099 Guard the server/client boundary in every directory
+
+- status: todo
+- repo: web
+- depends on: T-012, T-023
+- owner: implementer
+- stops for: plan
+- goal: no agent can move the server/client boundary without the maintainer's approval, wherever the file is
+- acceptance: an edit that adds `"use client"` or `"use server"` anywhere under `src/` asks for approval, as every edit under `src/app/` already does; tests cover both quote styles, a new file and an edit of an existing one; an edit that only touches other lines of such a file does not ask
 
 ### T-040 Add the API access layer
 
@@ -482,7 +493,7 @@ dependency versions — are referenced, not restated here.
 
 - status: todo
 - repo: web
-- depends on: T-040, T-083, T-071
+- depends on: T-040, T-083, T-071, T-099
 - owner: implementer
 - stops for: boundary
 - goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
