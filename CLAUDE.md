@@ -122,7 +122,8 @@ enforced by the tool list in its definition.
 Agents change files only with Edit and Write. Shell commands that modify files
 are denied by `.claude/hooks/block-actions.mjs`; its header comment lists what
 the hook does not catch. Edits under `src/app/`, to `package.json` and under
-`.claude/` wait for the maintainer's approval.
+`.claude/`, and edits that add a `"use client"` or `"use server"` directive
+under `src/`, wait for the maintainer's approval.
 
 1. `implementer` proposes a plan, then writes the change and leaves the checks
    passing.
