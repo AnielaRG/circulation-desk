@@ -81,8 +81,7 @@ exists.
 - Server Components by default. `"use client"` sits at the smallest unit that
   genuinely needs interactivity.
 - Validate data at every boundary — API responses, route parameters, form
-  input, environment variables. The mechanism is being decided
-  (`docs/roadmap.md`, T-022).
+  input, environment variables — with Zod (`docs/adr/0001-talking-to-the-api.md`).
 - Directory layout is being decided (T-023). Until then, ask before creating a
   new top-level directory under `src/`.
 - Filters, sorting and pagination live in the URL, not in component state.
