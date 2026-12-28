@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -221,6 +230,180 @@ describe('block-actions hook', () => {
       ['Edit', { file_path: at('.CLAUDE/agents/x.md') }, '.claude/'],
     ])('asks for %s of %j', (tool, input, area) => {
       expectDecision(decide(tool, input), 'ask', `edits under ${area}`)
+    })
+  })
+
+  describe('guards the server/client boundary under src/', () => {
+    const BOUNDARY = 'moves the server/client boundary'
+    const PAGE = 'export function Table() {\n  return null\n}\n'
+    const CLIENT = `'use client'\n\n${PAGE}`
+
+    // A copy of the hook in a temporary project, so that the files it reads can be set up.
+    let project: string
+
+    beforeEach(() => {
+      project = realpathSync(mkdtempSync(join(tmpdir(), 'boundary-')))
+      mkdirSync(join(project, '.claude', 'hooks'), { recursive: true })
+      mkdirSync(join(project, 'src', 'features'), { recursive: true })
+      copyFileSync(scriptPath, join(project, '.claude', 'hooks', 'block-actions.mjs'))
+      symlinkSync(join(repoRoot, 'node_modules'), join(project, 'node_modules'))
+    })
+
+    afterEach(() => {
+      rmSync(project, { recursive: true, force: true })
+    })
+
+    function spawnCopy(tool: 'Edit' | 'Write', input: Record<string, unknown>, existing?: string) {
+      const file = join(project, 'src', 'features', 'table.tsx')
+      if (existing !== undefined) writeFileSync(file, existing)
+
+      const result = spawnSync(
+        process.execPath,
+        [join(project, '.claude', 'hooks', 'block-actions.mjs')],
+        {
+          input: JSON.stringify({
+            cwd: project,
+            tool_name: tool,
+            tool_input: { file_path: file, ...input },
+          }),
+          encoding: 'utf8',
+          timeout: 5000,
+        },
+      )
+      if (result.error) throw result.error
+      if (result.signal) throw new Error(`hook was killed by ${result.signal}`)
+      return result
+    }
+
+    function run(tool: 'Edit' | 'Write', input: Record<string, unknown>, existing?: string) {
+      const result = spawnCopy(tool, input, existing)
+      expect(result.status).toBe(0)
+      return result.stdout === '' ? null : JSON.parse(result.stdout).hookSpecificOutput
+    }
+
+    it.each([
+      ['double quotes', '"use client"\n'],
+      ['single quotes', "'use client'\n"],
+      ['a server directive in double quotes', '"use server"\n'],
+      ['a server directive in single quotes', "'use server'\n"],
+      ['a directive after a comment', "// Sorting.\n'use client'\n"],
+      ['a directive after another one', "'use strict'\n'use client'\n"],
+      ['a directive in a function', "async function save() {\n  'use server'\n}\n"],
+      ['a directive in an arrow function', 'const save = async () => {\n  "use server"\n}\n'],
+      [
+        'a directive in an inline action',
+        "const form = <form action={async () => { 'use server' }} />\n",
+      ],
+    ])('asks for a new file with %s', (_label, content) => {
+      expectDecision(run('Write', { content }), 'ask', BOUNDARY)
+    })
+
+    it('asks when a Write adds a directive to an existing file', () => {
+      expectDecision(run('Write', { content: CLIENT }, PAGE), 'ask', BOUNDARY)
+    })
+
+    it.each([
+      ['at the top', 'export function', "'use client'\n\nexport function", PAGE],
+      ['in a function', '  return null', "  'use server'\n  return null", PAGE],
+      ['that replaces the other one', "'use client'", "'use server'", CLIENT],
+      ['to a file with CRLF line endings', '{\n  return', "{\n  'use server'\n  return", PAGE],
+    ])('asks when an Edit adds a directive %s', (label, oldString, newString, existing) => {
+      const file = label.includes('CRLF') ? existing.replaceAll('\n', '\r\n') : existing
+      const input = { old_string: oldString, new_string: newString }
+
+      expectDecision(run('Edit', input, file), 'ask', BOUNDARY)
+    })
+
+    it('asks when replace_all adds a directive to every function', () => {
+      const input = { old_string: '{\n', new_string: "{\n  'use server'\n", replace_all: true }
+
+      expectDecision(run('Edit', input, PAGE), 'ask', BOUNDARY)
+    })
+
+    it('asks when a second function gets a directive', () => {
+      const existing = "function a() {\n  'use server'\n}\nfunction b() {}\n"
+      const input = { old_string: 'b() {}', new_string: "b() {\n  'use server'\n}" }
+
+      expectDecision(run('Edit', input, existing), 'ask', BOUNDARY)
+    })
+
+    const IN_FUNCTION = "export async function save() {\n  'use server'\n}\n"
+    const AT_TOP = "'use server'\n\nexport async function save() {\n}\n"
+
+    it.each([
+      ['from a function to the top of the file', IN_FUNCTION, AT_TOP],
+      ['from the top of the file into a function', AT_TOP, IN_FUNCTION],
+    ])('asks when "use server" moves %s', (_label, existing, content) => {
+      expectDecision(run('Write', { content }, existing), 'ask', BOUNDARY)
+    })
+
+    it.each([
+      ['a directive', "'use client'"],
+      ['the words in a comment', '// not a use server file'],
+      ['the words in a longer text', 'const help = "add use client here"'],
+    ])('asks when old_string is not found and new_string has %s', (_label, newString) => {
+      const input = { old_string: 'no such text', new_string: newString }
+
+      expectDecision(run('Edit', input, CLIENT), 'ask', BOUNDARY)
+    })
+
+    it('allows an Edit whose old_string is not found and that names no directive', () => {
+      const input = { old_string: 'no such text', new_string: 'return <table />' }
+
+      expect(run('Edit', input, CLIENT)).toBeNull()
+    })
+
+    it('blocks and names the fix when typescript cannot be loaded', () => {
+      rmSync(join(project, 'node_modules'))
+
+      const result = spawnCopy('Write', { content: PAGE })
+
+      expect(result.status).toBe(2)
+      expect(result.stdout).toBe('')
+      expect(result.stderr).toContain('typescript cannot be loaded')
+      expect(result.stderr).toContain('run pnpm install')
+    })
+
+    it('allows an Edit of other lines in a file that has the directive', () => {
+      const input = { old_string: 'return null', new_string: 'return <table />' }
+
+      expect(run('Edit', input, CLIENT)).toBeNull()
+    })
+
+    it('allows a Write that keeps the directive and changes its quotes', () => {
+      const content = '"use client"\n\nexport const rows = 1\n'
+
+      expect(run('Write', { content }, CLIENT)).toBeNull()
+    })
+
+    it('allows removing the directive', () => {
+      const input = { old_string: "'use client'\n\n", new_string: '' }
+
+      expect(run('Edit', input, CLIENT)).toBeNull()
+    })
+
+    it.each([
+      ['a line comment', "// 'use client'\n"],
+      ['a block comment', '/*\n"use server"\n*/\n'],
+      ['a longer string', "'use client is not needed here'\n"],
+      ['a string value', "const label = 'use client'\n"],
+      ['a template literal', 'const help = `\n"use client"\n`\n'],
+      ['JSX text', 'const help = <p>"use server"</p>\n'],
+      ['a string that is not at the top', "const a = 1\n'use client'\n"],
+    ])('allows the words in %s', (_label, content) => {
+      expect(run('Write', { content })).toBeNull()
+    })
+
+    it('allows the words in a file that is not a script', () => {
+      const file_path = join(project, 'src', 'features', 'notes.md')
+
+      expect(run('Write', { file_path, content: "'use client'\n" })).toBeNull()
+    })
+
+    it('allows a directive outside src/', () => {
+      const file_path = join(project, 'docs', 'example.tsx')
+
+      expect(run('Write', { file_path, content: CLIENT })).toBeNull()
     })
   })
 

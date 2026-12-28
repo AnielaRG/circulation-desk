@@ -9,7 +9,11 @@
 // $'…', ${…} holding a substitution or quote, $((…)) holding a substitution, ((…)),
 // function definitions, a -c, -S or eval argument built by substitution, and a shell with
 // neither -c nor a script file. Edit, Write and NotebookEdit are checked by the path they
-// write to; paths are compared ignoring case.
+// write to; paths are compared ignoring case. An Edit or Write under src/ that adds a "use client"
+// or "use server" directive asks: the file is parsed with TypeScript before and after the change,
+// and directives at the top of the file and inside functions are counted separately. If an Edit's
+// old_string is not in the file, any mention of either directive in new_string asks. If typescript
+// cannot be loaded, edits of scripts under src/ are blocked until the maintainer runs pnpm install.
 //
 // Fail closed: a deny or ask is printed as JSON with exit code 0; any error exits 2, which
 // Claude Code treats as "block the tool call and show stderr to the model". Failures before
@@ -36,7 +40,9 @@
 // - other ways to delete volumes: docker volume rm, docker options before compose
 //   (docker --context x compose down -v)
 // - redirections after cd ..: targets resolve against the session cwd
-// - symlinks into src/app/, .claude/ or the project
+// - symlinks into src/, .claude/ or the project
+// - a directive moved between two functions of one file
+// - a directive arriving in a file that is copied or moved into src/
 // - MCP tools and any tool other than Bash, Edit, Write and NotebookEdit
 //
 // False denies — ordinary commands the hook blocks:
@@ -45,7 +51,8 @@
 // - ${…} holding quotes, such as "${X:-'a b'}", and $'…' such as $'it\'s'
 // - (( n > 0 )) and other arithmetic commands
 // - a shell with no -c and no file even when it only gets arguments, as in ls *.sh | xargs bash
-import { writeSync } from 'node:fs'
+import { readFileSync, writeSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -78,6 +85,7 @@ const GIT_DENIED = {
   pull: 'git pull merges or rebases, which is reserved for the maintainer.',
   restore: `git restore ${DISCARDS}`,
 }
+const DIRECTIVES = ['use client', 'use server']
 const GIT_REWRITES = new Set(['merge', 'rebase', 'cherry-pick', 'revert', 'am'])
 const GIT_VALUE_OPTIONS = new Set([
   '-C',
@@ -615,9 +623,78 @@ function checkPath(filePath, base) {
   return null
 }
 
+// Loaded on demand, so that only edits of scripts under src/ pay for it or depend on it.
+function loadTypeScript() {
+  try {
+    return createRequire(import.meta.url)('typescript')
+  } catch {
+    throw new Error(
+      'typescript cannot be loaded, so this edit under src/ cannot be checked. Fix: run pnpm install (ask the maintainer to do it).',
+    )
+  }
+}
+
+// A directive is a string statement at the top of a file or of a function body, so the same words
+// in a comment or in a longer text do not count. The keys of the result say which of the two.
+function countDirectives(fileName, text) {
+  const ts = loadTypeScript()
+  const counts = {}
+  const visit = (node) => {
+    const atTop = ts.isSourceFile(node)
+    if (atTop || (ts.isBlock(node) && ts.isFunctionLike(node.parent))) {
+      for (const statement of node.statements) {
+        if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break
+        const directive = statement.expression.text
+        if (!DIRECTIVES.includes(directive)) continue
+        const key = `${directive} ${atTop ? 'at the top' : 'in a function'}`
+        counts[key] = (counts[key] ?? 0) + 1
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true))
+  return counts
+}
+
+function readIfExists(path) {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return ''
+    throw error
+  }
+}
+
+function checkDirectives(tool, toolInput, base) {
+  const path = resolve(base, toolInput.file_path)
+  if (!isInside(path, join(repoRoot, 'src')) || !/\.[cm]?[jt]sx?$/i.test(path)) return null
+
+  const boundary = ask(
+    'adding a "use client" or "use server" directive moves the server/client boundary, which needs the maintainer\'s approval.',
+  )
+  // The Edit tool matches "\n" against the line endings of a CRLF file.
+  const before = readIfExists(path).replaceAll('\r\n', '\n')
+  let after = toolInput.content ?? ''
+  if (tool === 'Edit') {
+    const { old_string: from = '', new_string: to = '', replace_all: all } = toolInput
+    // Without old_string the result cannot be worked out, so a mention is enough to ask.
+    if (!before.includes(from)) {
+      return DIRECTIVES.some((directive) => to.includes(directive)) ? boundary : null
+    }
+    // A function as the replacement keeps $ in the new text literal.
+    after = all ? before.replaceAll(from, () => to) : before.replace(from, () => to)
+  }
+
+  const had = countDirectives(path, before)
+  const has = countDirectives(path, after)
+  return Object.keys(has).some((key) => has[key] > (had[key] ?? 0)) ? boundary : null
+}
+
 function decide({ tool_name: tool, tool_input: toolInput, cwd }) {
   const base = typeof cwd === 'string' ? cwd : repoRoot
-  if (tool === 'Edit' || tool === 'Write') return checkPath(toolInput.file_path, base)
+  if (tool === 'Edit' || tool === 'Write') {
+    return checkPath(toolInput.file_path, base) ?? checkDirectives(tool, toolInput, base)
+  }
   if (tool === 'NotebookEdit') return checkPath(toolInput.notebook_path, base)
   if (tool !== 'Bash') return null
   if (typeof toolInput.command !== 'string') throw new TypeError('command is not a string')

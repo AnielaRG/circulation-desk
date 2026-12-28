@@ -460,7 +460,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-099 Guard the server/client boundary in every directory
 
-- status: todo
+- status: done
 - repo: web
 - depends on: T-012, T-023
 - owner: implementer
