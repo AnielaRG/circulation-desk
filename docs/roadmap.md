@@ -438,13 +438,14 @@ dependency versions — are referenced, not restated here.
 
 ### T-022 Decide how the web app talks to the API
 
-- status: todo
+- status: done
 - repo: web
 - depends on: none
 - owner: maintainer
 - stops for: decision
 - goal: a recorded choice for the API client — generated from the OpenAPI document or written by hand — and for how responses are validated
 - acceptance: the ADR covers where the API base URL comes from and which port each app uses locally, since both default to 3000; whether requests run only on the server (which removes the need for CORS), and how API errors reach the UI; API routes the web app uses declare their response schemas in OpenAPI before a client is generated from it
+- decision: recorded in ADR 0001. A hand-written client with Zod, requests only from the server, the web app on port 3001 and the catalogue not cached
 
 ### T-023 Align the web directory layout with an API-backed frontend
 
@@ -464,7 +465,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: plan
 - goal: the web app reads from the API through one typed, server-only layer
-- acceptance: the base URL comes from a validated environment variable; 400, 404 and 409 responses become typed errors that keep the API's code and data (T-082); tests use MSW at the network boundary, not mocks of project modules
+- acceptance: the layer follows ADR 0001; the web app starts on port 3001; the base URL comes from a validated environment variable; responses are checked with Zod; 400, 404 and 409 responses become typed errors that keep the API's code and data (T-082); tests use MSW at the network boundary, not mocks of project modules
 
 ### T-083 Set up translations in English and Polish
 
