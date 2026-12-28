@@ -16,12 +16,11 @@ tooling alike, so every task follows the same format.
 
 - **Works today:** the API lends and takes back books and enforces the lending
   rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** finishing the agent. It can find a member by name, tell whether a book is
-  available and say when a copy is due back, gaps that conversations with it had
-  shown. A repeatable evaluation checks it on nine real requests. What is left is
-  shorter tool descriptions, measured with that evaluation.
-- **Next:** accounts and roles, then the web app in English and Polish, a public
-  demo and a library assistant.
+- **Now:** accounts and roles. The agent is finished for now: it finds members and
+  books, says when a copy is due back, and a repeatable evaluation checks it on nine
+  real requests.
+- **Next:** the web app in English and Polish, a public demo and a library
+  assistant.
 - **Later:** reservations, renewals and fines.
 
 ## Format
@@ -413,7 +412,7 @@ dependency versions — are referenced, not restated here.
 
 ### T-092 Shorten the tool descriptions
 
-- status: todo
+- status: done
 - repo: mcp
 - depends on: T-079
 - owner: implementer
@@ -428,14 +427,14 @@ dependency versions — are referenced, not restated here.
 
 ### T-080 Decide accounts, roles and permissions
 
-- status: todo
+- status: done
 - repo: api
 - depends on: none
 - owner: maintainer
 - stops for: decision
 - goal: a recorded choice of who can sign in and what each role may do
 - acceptance: the ADR lists every existing route with the role it needs, says how the web app and a non-browser client such as the MCP server prove who they are, and names the authentication packages and how their versions are pinned
-- decision: two roles, librarian and member; the catalogue is public; only a librarian lends, takes back and manages members; a member sees their own loans and, later, reservations. Accounts live in their own table, with a role and an optional link to a member. The ADR is still to be written
+- decision: recorded in the API's ADR 0003. Two roles, librarian and member, on accounts with their own table; the catalogue is public; JWT for people and scoped API tokens for programs
 
 ### T-082 Give every API error a stable code
 
@@ -455,8 +454,8 @@ dependency versions — are referenced, not restated here.
 - depends on: T-080, T-082
 - owner: implementer
 - stops for: plan
-- goal: a librarian and a member can sign in, and the API knows who is calling
-- acceptance: passwords are stored only as hashes; an unknown email and a wrong password give the same answer; the seed creates one account per role with invented people; tests cover both roles and a rejected sign-in
+- goal: a librarian and a member can sign in, and the API knows who is calling (ADR 0003)
+- acceptance: passwords are stored only as hashes; an unknown email and a wrong password give the same answer; sign-in attempts are limited; the account is read on every request, so a disabled account is refused at once; the seed creates one account per role with invented people; tests cover both roles and a rejected sign-in
 
 ### T-036 Protect routes by role
 
@@ -465,19 +464,40 @@ dependency versions — are referenced, not restated here.
 - depends on: T-081
 - owner: implementer
 - stops for: plan
-- goal: every route requires the role that T-080 gives it
+- goal: every route requires the role that the table in ADR 0003 gives it
 - acceptance: reading the catalogue needs no account; a missing credential returns 401 and a wrong role 403; tests cover a missing credential, a member and a librarian on every protected route; a new route without a declared role is refused rather than open; `GET /members/:id`, which returns the email address, and the member list are closed to everyone but librarians
 - review focus: is there a route that was open before and still is by accident?
+
+### T-093 Issue API tokens for programs
+
+- status: todo
+- repo: api
+- depends on: T-036
+- owner: implementer
+- stops for: plan
+- goal: a program such as the MCP server can act for an account without its password
+- acceptance: a signed-in librarian can create, list and revoke tokens for their own account; a token is shown once and stored only as a hash; it has the scopes `read` and `lend` and an expiry date; it can do only what both its scopes and the role of its account allow, as in the table in ADR 0003; it cannot create or revoke tokens; tests cover a revoked token, an expired token and one without the needed scope
+- review focus: is there a route where a token can do more than its scopes say?
 
 ### T-074 Sign the MCP server in to the API
 
 - status: todo
 - repo: mcp
-- depends on: T-036
+- depends on: T-093
 - owner: implementer
-- stops for: decision
-- goal: the tools keep working once the API requires a signed-in librarian
-- acceptance: the server has its own credential with the librarian role, which comes from the environment and never appears in tool arguments, results or logs; a missing or rejected credential becomes a readable tool error; the evaluation run (T-079) signs in the same way; follows T-036 directly, because until then the tools for protected routes fail
+- stops for: plan
+- goal: the tools keep working once the API requires an account
+- acceptance: the server uses an API token (T-093) that belongs to a librarian's account and has only the scopes `read` and `lend`; the token comes from the environment and never appears in tool arguments, results or logs; a missing, revoked or rejected token becomes a readable tool error; the evaluation run (T-079) signs in the same way; follows T-093 directly, because the tools for protected routes fail from T-036 until then
+
+### T-094 Keep a person signed in
+
+- status: todo
+- repo: api
+- depends on: T-081
+- owner: implementer
+- stops for: plan
+- goal: a client can renew an access token without asking for the password again, and can sign out
+- acceptance: refresh tokens follow ADR 0003: stored only as a hash in the database, replaced on every use, with the lifetimes given there; a token used a second time ends the whole sign-in; signing out ends it too; tests cover two refreshes at the same time
 
 ### T-091 Remind a member of an overdue loan
 
@@ -569,11 +589,11 @@ dependency versions — are referenced, not restated here.
 
 - status: todo
 - repo: web
-- depends on: T-036, T-040, T-083
+- depends on: T-036, T-094, T-040, T-083
 - owner: implementer
 - stops for: boundary
 - goal: a librarian and a member can sign in and out, and each sees only the pages of their role
-- acceptance: the credential is never readable by client-side JavaScript; access is checked where data is read, not only in navigation; an expired session leads back to sign-in
+- acceptance: the credential is never readable by client-side JavaScript; access is checked where data is read, not only in navigation; parallel requests refresh the credential once, because a refresh token used twice ends the sign-in (ADR 0003); an expired session leads back to sign-in
 
 ---
 
@@ -656,7 +676,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: decision
 - goal: the web app can use the server's tools over Streamable HTTP, with the rights of the person who is signed in
-- acceptance: stdio stays the default; over HTTP every API call carries the caller's identity and never the server's own librarian credential (T-074), and a test shows that a member is refused a librarian's action; the ADR says who may connect and how they are authenticated; without that authentication the server listens on localhost only; the setup is checked against the documentation of the installed SDK version
+- acceptance: stdio stays the default; over HTTP every API call carries the caller's identity and never the server's own API token (T-074), and a test shows that a member is refused a librarian's action; the ADR says who may connect and how they are authenticated; without that authentication the server listens on localhost only; the setup is checked against the documentation of the installed SDK version
 - review focus: can a request over HTTP ever fall back to the server's own credential?
 
 ### T-051 Add a read-only catalogue assistant
@@ -721,6 +741,11 @@ comes.
 - **T-050 Reservation requests through a state graph** (`web`) — a LangGraph
   workflow reads a request in plain language and pauses for confirmation before
   any write. The member comes from the session, never from the message.
+- **T-095 Accounts for members** (`api`, `web`) — a librarian gives an existing
+  member an account, and the member sets the password through an emailed link. The
+  same link resets a forgotten password.
+- **T-096 Administrator role** (`api`, `web`) — creates and disables accounts, and
+  has no other rights beyond a librarian's.
 - **T-034 Renewals** (`api`) — two per loan, refused when the loan is overdue or
   someone else is waiting.
 - **T-035 Fines** (`api`) — charged on late returns, stored as integer minor
