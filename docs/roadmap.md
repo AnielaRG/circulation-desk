@@ -15,12 +15,12 @@ tooling alike, so every task follows the same format.
 ## Where it stands
 
 - **Works today:** the API lends and takes back books and enforces the lending
-  rules, and an MCP server lets an AI agent do the same through its tools.
-- **Now:** accounts and roles. The agent is finished for now: it finds members and
-  books, says when a copy is due back, and a repeatable evaluation checks it on nine
-  real requests.
-- **Next:** the web app in English and Polish, a public demo and a library
-  assistant.
+  rules. An MCP server lets an AI agent do the same through its tools, and a
+  repeatable evaluation checks the agent on nine real requests.
+- **Now:** the first screens of the web app: the public catalogue in English and
+  Polish, with search and sort.
+- **Next:** accounts and roles, lending and returning in the web app, a public demo
+  and a library assistant.
 - **Later:** reservations, renewals and fines.
 
 ## Format
@@ -423,7 +423,94 @@ dependency versions — are referenced, not restated here.
 
 ---
 
-## Phase 4 — Accounts and roles
+## Phase 4 — First screens, in two languages
+
+### T-082 Give every API error a stable code
+
+- status: done
+- repo: api
+- depends on: T-003
+- owner: implementer
+- stops for: plan
+- goal: every refusal carries a code and its data, so a client can show it in any language
+- acceptance: every 400, 404 and 409 the API returns has a documented code; values such as the loan limit are separate fields, not only part of the sentence; the English `message` stays, because the MCP server passes it to the model; e2e tests assert codes, not sentences
+- review focus: can a client build the whole message from the code and its data?
+
+### T-022 Decide how the web app talks to the API
+
+- status: todo
+- repo: web
+- depends on: none
+- owner: maintainer
+- stops for: decision
+- goal: a recorded choice for the API client — generated from the OpenAPI document or written by hand — and for how responses are validated
+- acceptance: the ADR covers where the API base URL comes from and which port each app uses locally, since both default to 3000; whether requests run only on the server (which removes the need for CORS), and how API errors reach the UI; API routes the web app uses declare their response schemas in OpenAPI before a client is generated from it
+
+### T-023 Align the web directory layout with an API-backed frontend
+
+- status: todo
+- repo: web
+- depends on: T-022
+- owner: maintainer
+- stops for: decision
+- goal: `CLAUDE.md` describes the layout the code will actually use
+- acceptance: the "Directory layout" convention says where the API client, feature code and shared components live, and nothing in it assumes a database inside the web app
+
+### T-040 Add the API access layer
+
+- status: todo
+- repo: web
+- depends on: T-022, T-023, T-012, T-082
+- owner: implementer
+- stops for: plan
+- goal: the web app reads from the API through one typed, server-only layer
+- acceptance: the base URL comes from a validated environment variable; 400, 404 and 409 responses become typed errors that keep the API's code and data (T-082); tests use MSW at the network boundary, not mocks of project modules
+
+### T-083 Set up translations in English and Polish
+
+- status: todo
+- repo: web
+- depends on: T-023
+- owner: implementer
+- stops for: boundary
+- goal: every text a user reads comes from one file per language, and the language is part of the URL
+- acceptance: `en` and `pl` work and a switcher keeps the current page; plurals and dates follow the language, including the three Polish plural forms; CI fails when a language misses a key; adding a language means one new file and one entry in the configuration; the library — `next-intl` is preferred — is confirmed to support the installed Next.js version first
+- review focus: is any user-facing text still written in a component?
+
+### T-041 Render the catalogue as a server component
+
+- status: todo
+- repo: web
+- depends on: T-040, T-083, T-071
+- owner: implementer
+- stops for: boundary
+- goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
+- acceptance: the table receives ready data and holds no state; the page works with JavaScript disabled; nothing of the Next.js template is left: the home page leads to the catalogue, and the app has its own title and description
+
+### T-042 Keep search and sort order in the URL
+
+- status: todo
+- repo: web
+- depends on: T-041, T-032
+- owner: implementer
+- stops for: boundary
+- goal: search and sort survive a reload and can be shared as a link
+- acceptance: sorting is a link with `aria-sort` on the header; only the search field is a client component; `searchParams` handling is checked against the installed Next.js docs
+- review focus: is `"use client"` at the smallest possible unit?
+
+### T-098 Show the catalogue in the web readme
+
+- status: todo
+- repo: web
+- depends on: T-042
+- owner: implementer
+- stops for: none
+- goal: the web readme's "What works today" lists the catalogue with search and sort, with a screenshot
+- acceptance: the readme describes only what works; the screenshot shows seeded data; no public demo is implied (T-060 still waits for T-036)
+
+---
+
+## Phase 5 — Accounts and roles
 
 ### T-080 Decide accounts, roles and permissions
 
@@ -435,17 +522,6 @@ dependency versions — are referenced, not restated here.
 - goal: a recorded choice of who can sign in and what each role may do
 - acceptance: the ADR lists every existing route with the role it needs, says how the web app and a non-browser client such as the MCP server prove who they are, and names the authentication packages and how their versions are pinned
 - decision: recorded in the API's ADR 0003. Two roles, librarian and member, on accounts with their own table; the catalogue is public; JWT for people and scoped API tokens for programs
-
-### T-082 Give every API error a stable code
-
-- status: todo
-- repo: api
-- depends on: T-003
-- owner: implementer
-- stops for: plan
-- goal: every refusal carries a code and its data, so a client can show it in any language
-- acceptance: every 400, 404 and 409 the API returns has a documented code; values such as the loan limit are separate fields, not only part of the sentence; the English `message` stays, because the MCP server passes it to the model; e2e tests assert codes, not sentences
-- review focus: can a client build the whole message from the code and its data?
 
 ### T-081 Add accounts and sign-in
 
@@ -489,6 +565,26 @@ dependency versions — are referenced, not restated here.
 - goal: the tools keep working once the API requires an account
 - acceptance: the server uses an API token (T-093) that belongs to a librarian's account and has only the scopes `read` and `lend`; the token comes from the environment and never appears in tool arguments, results or logs; a missing, revoked or rejected token becomes a readable tool error; the evaluation run (T-079) signs in the same way; follows T-093 directly, because the tools for protected routes fail from T-036 until then
 
+### T-094 Keep a person signed in
+
+- status: todo
+- repo: api
+- depends on: T-081
+- owner: implementer
+- stops for: plan
+- goal: a client can renew an access token without asking for the password again, and can sign out
+- acceptance: refresh tokens follow ADR 0003: stored only as a hash in the database, replaced on every use, with the lifetimes given there; a token used a second time ends the whole sign-in; signing out ends it too; tests cover two refreshes at the same time
+
+### T-078 Sign in to the web app
+
+- status: todo
+- repo: web
+- depends on: T-036, T-094, T-040, T-083
+- owner: implementer
+- stops for: boundary
+- goal: a librarian and a member can sign in and out, and each sees only the pages of their role
+- acceptance: the credential is never readable by client-side JavaScript; access is checked where data is read, not only in navigation; parallel requests refresh the credential once, because a refresh token used twice ends the sign-in (ADR 0003); an expired session leads back to sign-in
+
 ### T-097 Record who lent and took back a book
 
 - status: todo
@@ -500,16 +596,6 @@ dependency versions — are referenced, not restated here.
 - acceptance: a loan records the account and, for a program, the API token, separately for lending and for returning; both come from the credential and never from the request; only a librarian sees them, by name and never by email; loans made before this task keep empty values; an account or token with history is disabled or revoked, not deleted; a loan made through the MCP server names its token
 - review focus: can a caller make a loan look as if someone else had made it?
 
-### T-094 Keep a person signed in
-
-- status: todo
-- repo: api
-- depends on: T-081
-- owner: implementer
-- stops for: plan
-- goal: a client can renew an access token without asking for the password again, and can sign out
-- acceptance: refresh tokens follow ADR 0003: stored only as a hash in the database, replaced on every use, with the lifetimes given there; a token used a second time ends the whole sign-in; signing out ends it too; tests cover two refreshes at the same time
-
 ### T-091 Remind a member of an overdue loan
 
 - status: todo
@@ -520,30 +606,6 @@ dependency versions — are referenced, not restated here.
 - goal: a librarian, or an agent with their approval, can send a member a reminder about an overdue loan
 - acceptance: the API writes and sends the email from a fixed template; the request names only the loan, so the address never reaches the model; a loan that is not overdue is refused, and so is a second reminder on the same day; the ADR says how emails are sent, how a member's language is chosen, and which reminders go out on a schedule without an agent; local development catches emails instead of sending them
 
----
-
-## Phase 5 — First screens, in two languages
-
-### T-022 Decide how the web app talks to the API
-
-- status: todo
-- repo: web
-- depends on: none
-- owner: maintainer
-- stops for: decision
-- goal: a recorded choice for the API client — generated from the OpenAPI document or written by hand — and for how responses are validated
-- acceptance: the ADR covers where the API base URL comes from and which port each app uses locally, since both default to 3000; whether requests run only on the server (which removes the need for CORS), and how API errors reach the UI; API routes the web app uses declare their response schemas in OpenAPI before a client is generated from it
-
-### T-023 Align the web directory layout with an API-backed frontend
-
-- status: todo
-- repo: web
-- depends on: T-022
-- owner: maintainer
-- stops for: decision
-- goal: `CLAUDE.md` describes the layout the code will actually use
-- acceptance: the "Directory layout" convention says where the API client, feature code and shared components live, and nothing in it assumes a database inside the web app
-
 ### T-084 Publish the lending rules
 
 - status: todo
@@ -553,58 +615,6 @@ dependency versions — are referenced, not restated here.
 - stops for: plan
 - goal: one route returns the lending rules, so no client restates them
 - acceptance: the values come from `loan-rules.ts`; the route is public and described in OpenAPI
-
-### T-040 Add the API access layer
-
-- status: todo
-- repo: web
-- depends on: T-022, T-023, T-012, T-082
-- owner: implementer
-- stops for: plan
-- goal: the web app reads from the API through one typed, server-only layer
-- acceptance: the base URL comes from a validated environment variable; 400, 404 and 409 responses become typed errors that keep the API's code and data (T-082); tests use MSW at the network boundary, not mocks of project modules
-
-### T-083 Set up translations in English and Polish
-
-- status: todo
-- repo: web
-- depends on: T-023
-- owner: implementer
-- stops for: boundary
-- goal: every text a user reads comes from one file per language, and the language is part of the URL
-- acceptance: `en` and `pl` work and a switcher keeps the current page; plurals and dates follow the language, including the three Polish plural forms; CI fails when a language misses a key; adding a language means one new file and one entry in the configuration; the library — `next-intl` is preferred — is confirmed to support the installed Next.js version first
-- review focus: is any user-facing text still written in a component?
-
-### T-041 Render the catalogue as a server component
-
-- status: todo
-- repo: web
-- depends on: T-040, T-083, T-071
-- owner: implementer
-- stops for: boundary
-- goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
-- acceptance: the table receives ready data and holds no state; the page works with JavaScript disabled
-
-### T-042 Keep search and sort order in the URL
-
-- status: todo
-- repo: web
-- depends on: T-041, T-032
-- owner: implementer
-- stops for: boundary
-- goal: search and sort survive a reload and can be shared as a link
-- acceptance: sorting is a link with `aria-sort` on the header; only the search field is a client component; `searchParams` handling is checked against the installed Next.js docs
-- review focus: is `"use client"` at the smallest possible unit?
-
-### T-078 Sign in to the web app
-
-- status: todo
-- repo: web
-- depends on: T-036, T-094, T-040, T-083
-- owner: implementer
-- stops for: boundary
-- goal: a librarian and a member can sign in and out, and each sees only the pages of their role
-- acceptance: the credential is never readable by client-side JavaScript; access is checked where data is read, not only in navigation; parallel requests refresh the credential once, because a refresh token used twice ends the sign-in (ADR 0003); an expired session leads back to sign-in
 
 ---
 
