@@ -490,11 +490,21 @@ dependency versions — are referenced, not restated here.
 - acceptance: `en` and `pl` work and a switcher keeps the current page; plurals and dates follow the language, including the three Polish plural forms; CI fails when a language misses a key; adding a language means one new file and one entry in the configuration; the library — `next-intl` is preferred — is confirmed to support the installed Next.js version first
 - review focus: is any user-facing text still written in a component?
 
+### T-102 Decide how the app looks
+
+- status: todo
+- repo: web
+- depends on: T-083
+- owner: maintainer
+- stops for: decision
+- goal: the app has its own look, decided before the first screen is built
+- acceptance: colours, type and spacing are semantic CSS custom properties in `globals.css`, for a light and a dark theme; text contrast meets WCAG AA; a mockup shows the catalogue on a phone and on a desktop, with long titles in both languages and a book with no free copy
+
 ### T-041 Render the catalogue as a server component
 
 - status: todo
 - repo: web
-- depends on: T-040, T-083, T-071, T-099
+- depends on: T-040, T-083, T-071, T-099, T-102
 - owner: implementer
 - stops for: boundary
 - goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
@@ -792,6 +802,6 @@ comes.
   collected with OpenTelemetry, shows how long a request spends in the web app, the
   API, the database and the assistant's tools. Worth doing once the demo is public
   (T-060). Traces hold no names, email addresses or tokens.
-  - **T-101 Show one book on its own page** (`web`) — a page with the book's copies and when
-    the next one is due. The page checks that the id in the URL is a UUID and shows "not
-    found" otherwise, because `getBook` trusts its caller.
+- **T-101 Show one book on its own page** (`web`) — a page with the book's copies and when
+  the next one is due. The page checks that the id in the URL is a UUID and shows "not
+  found" otherwise, because `getBook` trusts its caller.
