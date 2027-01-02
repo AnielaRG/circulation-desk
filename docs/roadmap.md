@@ -470,13 +470,14 @@ dependency versions — are referenced, not restated here.
 
 ### T-040 Add the API access layer
 
-- status: todo
+- status: done
 - repo: web
 - depends on: T-022, T-023, T-012, T-082
-- owner: implementer
+- owner: maintainer
 - stops for: plan
 - goal: the web app reads from the API through one typed, server-only layer
 - acceptance: the layer follows ADR 0001; the web app starts on port 3001; the base URL comes from a validated environment variable; responses are checked with Zod; 400, 404 and 409 responses become typed errors that keep the API's code and data (T-082); tests use MSW at the network boundary, not mocks of project modules
+- decision: the maintainer writes the client in `src/api/` and the environment example; `implementer` writes the tests, the port and the readme
 
 ### T-083 Set up translations in English and Polish
 
@@ -497,7 +498,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: boundary
 - goal: `/catalogue` lists books from the API with pagination and shows how many copies are free
-- acceptance: the table receives ready data and holds no state; the page works with JavaScript disabled; nothing of the Next.js template is left: the home page leads to the catalogue, and the app has its own title and description
+- acceptance: the table receives ready data and holds no state; the page works with JavaScript disabled; the page is rendered on every request, so `next build` works without `API_URL`; nothing of the Next.js template is left: the home page leads to the catalogue, and the app has its own title and description
 
 ### T-042 Keep search and sort order in the URL
 
@@ -684,7 +685,7 @@ dependency versions — are referenced, not restated here.
 - owner: implementer
 - stops for: decision
 - goal: the API, its database and the web app run at public URLs with seeded data
-- acceptance: both readmes link the demo; secrets live only in the hosting platforms; the demo has one account per role and holds only invented people
+- acceptance: both readmes link the demo; secrets live only in the hosting platforms; the demo has one account per role and holds only invented people; the API's public address has no path, or `API_URL` refuses one, because the web app drops the path today
 
 ---
 
@@ -787,3 +788,10 @@ comes.
   and keeps its loan history.
 - **T-013 Checks after every agent edit** (`web`, `api`, `mcp`) — a hook runs each
   repository's own checks when `implementer` changes files.
+- **T-100 Trace a request across the services** (`web`, `api`, `mcp`) — one trace,
+  collected with OpenTelemetry, shows how long a request spends in the web app, the
+  API, the database and the assistant's tools. Worth doing once the demo is public
+  (T-060). Traces hold no names, email addresses or tokens.
+  - **T-101 Show one book on its own page** (`web`) — a page with the book's copies and when
+    the next one is due. The page checks that the id in the URL is a UUID and shows "not
+    found" otherwise, because `getBook` trusts its caller.

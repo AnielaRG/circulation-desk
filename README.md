@@ -11,6 +11,8 @@ not listed has not been built yet.
 
 - Project scaffold, TypeScript strict configuration, formatting and linting
 - Continuous integration on every push and pull request
+- A server-only API client for listing and reading books, with checked responses
+  and typed errors; no page uses it yet
 
 ## Related repositories
 
@@ -54,12 +56,16 @@ package manager under `packageManager`. They are deliberately not restated here
 
 ## Getting started
 
+Start [`circulation-desk-api`](https://github.com/AnielaRG/circulation-desk-api)
+first; it listens on port 3000. Then, in this repository:
+
 ```bash
 pnpm install
+cp .env.example .env.local
 pnpm dev
 ```
 
-Then open <http://localhost:3000>.
+Then open <http://localhost:3001>.
 
 ```bash
 pnpm format:check   # formatting
